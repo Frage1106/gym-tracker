@@ -4,18 +4,16 @@ import type { ReactNode } from 'react'
 import { attempt, showMessage } from '../components/Toast'
 import { BackHeader, Button, ButtonLink, Page, SectionTitle } from '../components/ui'
 import { planDaysSorted } from '../db/actions'
-import { isDemo } from '../db/schema'
-import { buildScript, markSent, SCRIPT_NAME, updateLink, webAppUrl, widgetDays } from '../widget/widget'
+import { buildScript, markSent, SCRIPT_NAME, updateLink, widgetDays } from '../widget/widget'
 
 export function WidgetPage() {
   const planDays = useLiveQuery(planDaysSorted)
-  const appUrl = isDemo ? 'webapp://beispiel.de/' : webAppUrl(location)
   if (!planDays) return <Page>{null}</Page>
   const days = widgetDays(planDays)
 
   const copy = () =>
     attempt(async () => {
-      await navigator.clipboard.writeText(buildScript(days, appUrl!))
+      await navigator.clipboard.writeText(buildScript(days))
       markSent(days)
       showMessage('Widget-Code kopiert')
     })
@@ -24,13 +22,8 @@ export function WidgetPage() {
     <Page>
       <BackHeader title="iPhone-Widget" fallback="/daten" />
       <p>
-        Das Widget zeigt deinen Wochenplan auf dem Homescreen, der heutige Tag ist markiert. Ein Tipp darauf öffnet Gym Tracker.
+        Das Widget zeigt deinen Wochenplan auf dem Homescreen, der heutige Tag ist markiert. Zum Trainieren öffnest du Gym Tracker über das Symbol daneben, denn ein Tipp aufs Widget öffnet Scriptable.
       </p>
-      {appUrl === null && (
-        <p className="mt-4 rounded-2xl border-2 border-yellow p-4">
-          Einrichten kannst du es, sobald Gym Tracker online ist und auf deinem Homescreen liegt. Das Widget braucht die feste Internetadresse, um die App zu öffnen.
-        </p>
-      )}
 
       <ol className="mt-6 space-y-3">
         <Step number={1} title="Scriptable installieren">
@@ -39,7 +32,7 @@ export function WidgetPage() {
         </Step>
         <Step number={2} title="Skript anlegen">
           <p className="mb-3">Kopier den Code. Tipp in Scriptable auf das Plus, füg ihn ein und nenn das Skript genau „{SCRIPT_NAME}“.</p>
-          <Button variant="primary" className="w-full" disabled={appUrl === null} onClick={copy}><Copy aria-hidden size={20} /> Widget-Code kopieren</Button>
+          <Button variant="primary" className="w-full" onClick={copy}><Copy aria-hidden size={20} /> Widget-Code kopieren</Button>
         </Step>
         <Step number={3} title="Widget auf den Homescreen legen">
           <p>
@@ -50,11 +43,7 @@ export function WidgetPage() {
 
       <SectionTitle>Wochenplan geändert?</SectionTitle>
       <p className="mb-3">Dann schick den neuen Stand ans Widget. Im Bereich „Plan“ erinnert dich Gym Tracker daran.</p>
-      {appUrl === null ? (
-        <Button className="w-full" disabled>Widget aktualisieren</Button>
-      ) : (
-        <ButtonLink href={updateLink(days)} onClick={() => markSent(days)}>Widget aktualisieren</ButtonLink>
-      )}
+      <ButtonLink href={updateLink(days)} onClick={() => markSent(days)}>Widget aktualisieren</ButtonLink>
     </Page>
   )
 }

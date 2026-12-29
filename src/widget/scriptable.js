@@ -1,7 +1,6 @@
 // Gym Tracker: Wochenplan-Widget für die App Scriptable.
 // Eingerichtet über Gym Tracker > Zahnrad > iPhone-Widget. Das Skript muss „Gym Tracker“ heißen,
 // sonst kann die App ihm geänderte Pläne nicht schicken.
-const APP_URL = '__APP_URL__'
 const PLAN = '__PLAN__'
 
 const DAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
@@ -97,7 +96,6 @@ function buildWidget(family) {
   const name = days[today]
   const widget = new ListWidget()
   widget.backgroundColor = FLOOR
-  widget.url = APP_URL
   // Nach Mitternacht rückt die Markierung weiter. Den genauen Zeitpunkt bestimmt iOS.
   widget.refreshAfterDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 1)
 

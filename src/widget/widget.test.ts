@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanDay } from '../db/schema'
 import { runScript, textsOf, type Node } from './scriptableMock'
-import { buildScript, updateLink, webAppUrl, widgetDays } from './widget'
+import { buildScript, updateLink, widgetDays } from './widget'
 
 const plan: PlanDay[] = [
   { id: 'a', name: 'Push', weekdays: [1, 5], order: 0 },
   { id: 'b', name: 'Beine "schwer" $& \'x\'', weekdays: [4], order: 1 },
 ]
 const days = widgetDays(plan)
-const URL_ = 'webapp://beispiel.de/gym/'
-const code = buildScript(days, URL_, 1000)
+const code = buildScript(days, 1000)
 const TUESDAY = new Date(2026, 11, 29, 18, 30)
 const FRIDAY = new Date(2027, 0, 1, 8, 0)
 
@@ -20,11 +19,6 @@ describe('Daten für das Widget', () => {
   it('Wochenplan von Montag bis Sonntag', () => {
     expect(days).toEqual(['Push', null, null, plan[1]!.name, 'Push', null, null])
   })
-  it('Adresse der installierten App nur über HTTPS', () => {
-    expect(webAppUrl({ protocol: 'https:', host: 'x.github.io', pathname: '/gym/' })).toBe('webapp://x.github.io/gym/')
-    expect(webAppUrl({ protocol: 'https:', host: 'x.de', pathname: '/index.html' })).toBe('webapp://x.de/')
-    expect(webAppUrl({ protocol: 'http:', host: 'localhost:5173', pathname: '/' })).toBeNull()
-  })
 })
 
 describe('Widget-Skript', () => {
@@ -34,7 +28,6 @@ describe('Widget-Skript', () => {
     expect(texts.filter((t) => t === 'Ruhetag')).toHaveLength(4)
     expect(texts).toContain(plan[1]!.name)
     expect(highlighted(widget!)).toEqual([[family === 'small' || family === 'medium' ? 'Fr' : 'Freitag', 'Push']])
-    expect(widget!.url).toBe(URL_)
     expect(completed).toBe(true)
   })
   it('nennt Training oder Ruhetag von heute groß', async () => {
@@ -59,7 +52,7 @@ describe('Widget-Skript', () => {
     expect(textsOf(sent.presented!)).toContain('Ganzkörper & Co')
     expect(textsOf((await runScript(code, { family: 'small', now: FRIDAY, files })).widget!)).toContain('Ganzkörper & Co')
     // Neu kopierter Code ist jünger als der gespeicherte Stand
-    const newer = buildScript(days, URL_, 3000)
+    const newer = buildScript(days, 3000)
     expect(textsOf((await runScript(newer, { family: 'small', now: FRIDAY, files })).widget!)).toContain('Push')
   })
   it('ignoriert unbrauchbare Pläne', async () => {

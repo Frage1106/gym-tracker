@@ -11,18 +11,9 @@ export function widgetDays(planDays: PlanDay[]): WidgetDays {
   return Array.from({ length: 7 }, (_, i) => planDays.find((p) => p.weekdays.includes(i + 1))?.name ?? null)
 }
 
-/**
- * Adresse, die auf dem iPhone die installierte Web-App öffnet statt Safari. Sie startet damit auf „Heute“.
- * Apple dokumentiert webapp:// nicht. null, solange die App nicht über HTTPS läuft: dann ist sie nicht installierbar.
- */
-export function webAppUrl({ protocol, host, pathname }: Pick<Location, 'protocol' | 'host' | 'pathname'>): string | null {
-  return protocol === 'https:' ? `webapp://${host}${pathname.replace(/index\.html$/, '')}` : null
-}
-
-export function buildScript(days: WidgetDays, appUrl: string, at = Date.now()): string {
-  return template
-    .replace("'__APP_URL__'", () => JSON.stringify(appUrl))
-    .replace("'__PLAN__'", () => JSON.stringify({ at, days }))
+/** Das Widget zeigt nur an: iOS lässt andere Apps keine installierte Web-App öffnen, auch nicht über webapp://. */
+export function buildScript(days: WidgetDays, at = Date.now()): string {
+  return template.replace("'__PLAN__'", () => JSON.stringify({ at, days }))
 }
 
 /** Öffnet Scriptable und übergibt den aktuellen Plan an das Skript. */
