@@ -1,0 +1,86 @@
+import Dexie, { type Table } from 'dexie'
+import type { DateKey } from '../logic/date'
+
+export type SetType = 'warmup' | 'work'
+
+export const MUSCLE_GROUPS = [
+  'Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Quadrizeps', 'Beinbeuger', 'Gesäß', 'Waden', 'Bauch',
+] as const
+
+export interface Exercise {
+  id: string
+  name: string
+  muscleGroup: string
+}
+
+export interface PlanDay {
+  id: string
+  name: string
+  /** 1 = Montag … 7 = Sonntag. Ein Training kann an mehreren Tagen liegen, ein Tag hat höchstens ein Training. */
+  weekdays: number[]
+  order: number
+}
+
+export interface PlanExercise {
+  id: string
+  planDayId: string
+  exerciseId: string
+  sets: number
+  repMin: number
+  repMax: number
+  restSec: number
+  order: number
+}
+
+export interface Session {
+  id: string
+  date: DateKey
+  planDayId: string
+  /** Kopie beim Anlegen, damit Planänderungen alte Einheiten nicht verändern */
+  planName: string
+  start: number | null
+  end: number | null
+  /** Beim Beenden aus Start und Ende berechnet, danach von Hand korrigierbar */
+  durationSec: number | null
+  note: string
+}
+
+export interface SetEntry {
+  id: string
+  sessionId: string
+  exerciseId: string
+  /** Kopien beim Eintragen, aus demselben Grund wie planName */
+  exerciseName: string
+  muscleGroup: string
+  setNumber: number
+  type: SetType
+  weight: number
+  reps: number
+  createdAt: number
+}
+
+export class GymDB extends Dexie {
+  exercises!: Table<Exercise, string>
+  planDays!: Table<PlanDay, string>
+  planExercises!: Table<PlanExercise, string>
+  sessions!: Table<Session, string>
+  setEntries!: Table<SetEntry, string>
+
+  constructor(name: string) {
+    super(name)
+    // Schema nie nachträglich ändern: neue Version mit .upgrade() darunter ergänzen.
+    this.version(1).stores({
+      exercises: 'id, name',
+      planDays: 'id, order',
+      planExercises: 'id, planDayId, exerciseId',
+      sessions: 'id, date, planDayId',
+      setEntries: 'id, sessionId, exerciseId',
+    })
+  }
+}
+
+/** Nur in der Entwicklung: /?demo öffnet eine getrennte Datenbank mit Beispieldaten. */
+export const isDemo =
+  import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo')
+
+export const db = new GymDB(isDemo ? 'gym-tracker-demo' : 'gym-tracker')

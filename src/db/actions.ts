@@ -1,0 +1,265 @@
+import { newId } from '../logic/id'
+import type { DateKey } from '../logic/date'
+import { sortSets } from '../logic/sets'
+import { isRunning } from '../logic/week'
+import { db, type Exercise, type PlanDay, type PlanExercise, type Session, type SetEntry, type SetType } from './schema'
+
+/** Fehler, dessen Text direkt angezeigt werden darf. */
+export class UserError extends Error {}
+
+// ---------- Plan ----------
+
+export async function createPlanDay(name: string, weekday: number | null = null): Promise<string> {
+  const id = newId()
+  await db.transaction('rw', db.planDays, async () => {
+    const last = await db.planDays.orderBy('order').last()
+    await db.planDays.add({ id, name: name.trim(), weekdays: [], order: (last?.order ?? -1) + 1 })
+    if (weekday !== null) await assignWeekday(weekday, id)
+  })
+  return id
+}
+
+export async function renamePlanDay(id: string, name: string): Promise<void> {
+  await db.planDays.update(id, { name: name.trim() })
+}
+
+/** Legt ein Training auf einen Wochentag und löst ein bisheriges ab. null = Ruhetag. */
+export async function assignWeekday(weekday: number, planDayId: string | null): Promise<void> {
+  await db.transaction('rw', db.planDays, async () => {
+    for (const day of await db.planDays.toArray()) {
+      const without = day.weekdays.filter((w) => w !== weekday)
+      const weekdays = day.id === planDayId ? [...without, weekday].sort((a, b) => a - b) : without
+      if (weekdays.length !== day.weekdays.length) await db.planDays.update(day.id, { weekdays })
+    }
+  })
+}
+
+export async function deletePlanDay(id: string): Promise<void> {
+  await db.transaction('rw', db.planDays, db.planExercises, db.sessions, async () => {
+    const running = await findRunning()
+    if (running?.planDayId === id) throw new UserError('Dieses Training läuft gerade. Beende es zuerst.')
+    await db.planExercises.where('planDayId').equals(id).delete()
+    await db.planDays.delete(id)
+  })
+}
+
+function reordered<T extends { id: string; order: number }>(items: T[], id: string, step: -1 | 1): T[] {
+  const list = [...items].sort((a, b) => a.order - b.order)
+  const from = list.findIndex((x) => x.id === id)
+  const to = from + step
+  if (from >= 0 && to >= 0 && to < list.length) [list[from], list[to]] = [list[to]!, list[from]!]
+  return list.map((x, order) => ({ ...x, order }))
+}
+
+export async function movePlanDay(id: string, step: -1 | 1): Promise<void> {
+  await db.transaction('rw', db.planDays, async () => {
+    await db.planDays.bulkPut(reordered(await db.planDays.toArray(), id, step))
+  })
+}
+
+export async function movePlanExercise(id: string, step: -1 | 1): Promise<void> {
+  await db.transaction('rw', db.planExercises, async () => {
+    const item = await db.planExercises.get(id)
+    if (!item) return
+    const all = await db.planExercises.where('planDayId').equals(item.planDayId).toArray()
+    await db.planExercises.bulkPut(reordered(all, id, step))
+  })
+}
+
+export async function createExercise(name: string, muscleGroup: string): Promise<string> {
+  const clean = name.trim()
+  return db.transaction('rw', db.exercises, async () => {
+    const same = await db.exercises.filter((e) => e.name.toLowerCase() === clean.toLowerCase()).first()
+    if (same) throw new UserError(`„${same.name}“ gibt es schon.`)
+    const id = newId()
+    await db.exercises.add({ id, name: clean, muscleGroup })
+    return id
+  })
+}
+
+export async function updateExercise(id: string, changes: Pick<Exercise, 'name' | 'muscleGroup'>): Promise<void> {
+  const name = changes.name.trim()
+  await db.transaction('rw', db.exercises, async () => {
+    const same = await db.exercises.filter((e) => e.id !== id && e.name.toLowerCase() === name.toLowerCase()).first()
+    if (same) throw new UserError(`„${same.name}“ gibt es schon.`)
+    await db.exercises.update(id, { name, muscleGroup: changes.muscleGroup })
+  })
+}
+
+export type Target = Pick<PlanExercise, 'sets' | 'repMin' | 'repMax' | 'restSec'>
+export const DEFAULT_TARGET: Target = { sets: 3, repMin: 8, repMax: 12, restSec: 120 }
+
+export async function addPlanExercise(planDayId: string, exerciseId: string, target: Target): Promise<void> {
+  await db.transaction('rw', db.planExercises, async () => {
+    const all = await db.planExercises.where('planDayId').equals(planDayId).toArray()
+    if (all.some((x) => x.exerciseId === exerciseId)) throw new UserError('Die Übung ist schon in diesem Training.')
+    const order = Math.max(-1, ...all.map((x) => x.order)) + 1
+    await db.planExercises.add({ id: newId(), planDayId, exerciseId, order, ...target })
+  })
+}
+
+export async function updatePlanExercise(id: string, target: Target): Promise<void> {
+  await db.planExercises.update(id, { ...target })
+}
+
+export async function removePlanExercise(id: string): Promise<void> {
+  await db.planExercises.delete(id)
+}
+
+// ---------- Einheiten ----------
+
+export async function findRunning(): Promise<Session | undefined> {
+  return db.sessions.orderBy('date').reverse().filter(isRunning).first()
+}
+
+export async function findSession(date: DateKey, planDayId: string): Promise<Session | undefined> {
+  return db.sessions.where('date').equals(date).filter((s) => s.planDayId === planDayId).first()
+}
+
+/** Muss in einer Transaktion mit planDays und sessions laufen. */
+async function getOrCreateSession(date: DateKey, planDayId: string): Promise<Session> {
+  const existing = await findSession(date, planDayId)
+  if (existing) return existing
+  const plan = await db.planDays.get(planDayId)
+  if (!plan) throw new UserError('Dieses Training gibt es nicht mehr.')
+  const session: Session = {
+    id: newId(), date, planDayId, planName: plan.name, start: null, end: null, durationSec: null, note: '',
+  }
+  await db.sessions.add(session)
+  return session
+}
+
+/** Startet den Timer. Schon eingetragene Sätze von heute bleiben in derselben Einheit. */
+export async function startTraining(date: DateKey, planDayId: string, now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.planDays, db.sessions, async () => {
+    const running = await findRunning()
+    if (running) {
+      if (running.date === date && running.planDayId === planDayId) return
+      throw new UserError(`„${running.planName}“ läuft noch. Beende es zuerst.`)
+    }
+    const session = await getOrCreateSession(date, planDayId)
+    if (session.end !== null) throw new UserError('Dieses Training ist schon beendet.')
+    await db.sessions.update(session.id, { start: now, durationSec: null })
+  })
+}
+
+export async function endTraining(sessionId: string, now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.sessions, async () => {
+    const s = await db.sessions.get(sessionId)
+    if (!s || s.start === null || s.end !== null) return
+    await db.sessions.update(sessionId, { end: now, durationSec: Math.max(0, Math.round((now - s.start) / 1000)) })
+  })
+}
+
+/** Dauer von Hand, für nachgetragene oder zu spät beendete Einheiten. */
+export async function setDuration(date: DateKey, planDayId: string, minutes: number): Promise<void> {
+  await db.transaction('rw', db.planDays, db.sessions, async () => {
+    const session = await getOrCreateSession(date, planDayId)
+    await db.sessions.update(session.id, { durationSec: minutes * 60 })
+  })
+}
+
+export async function setNote(sessionId: string, note: string): Promise<void> {
+  await db.sessions.update(sessionId, { note })
+}
+
+export async function deleteSession(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, db.setEntries, async () => {
+    await db.setEntries.where('sessionId').equals(id).delete()
+    await db.sessions.delete(id)
+  })
+}
+
+// ---------- Sätze ----------
+
+export interface NewSet {
+  date: DateKey
+  planDayId: string
+  exerciseId: string
+  type: SetType
+  weight: number
+  reps: number
+}
+
+export async function logSet(input: NewSet, now = Date.now()): Promise<string> {
+  return db.transaction('rw', db.planDays, db.sessions, db.exercises, db.setEntries, async () => {
+    const session = await getOrCreateSession(input.date, input.planDayId)
+    const exercise = await db.exercises.get(input.exerciseId)
+    if (!exercise) throw new UserError('Diese Übung gibt es nicht mehr.')
+    const own = await setsOf(session.id, input.exerciseId)
+    const id = newId()
+    await db.setEntries.add({
+      id,
+      sessionId: session.id,
+      exerciseId: exercise.id,
+      exerciseName: exercise.name,
+      muscleGroup: exercise.muscleGroup,
+      setNumber: own.length + 1,
+      type: input.type,
+      weight: input.weight,
+      reps: input.reps,
+      createdAt: now,
+    })
+    return id
+  })
+}
+
+export async function updateSet(id: string, changes: Pick<SetEntry, 'type' | 'weight' | 'reps'>): Promise<void> {
+  await db.setEntries.update(id, { type: changes.type, weight: changes.weight, reps: changes.reps })
+}
+
+/** Löscht einen Satz und schließt die Lücke in der Nummerierung. Eine dadurch leere Einheit ohne Zeit verschwindet. */
+export async function deleteSet(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, db.setEntries, async () => {
+    const entry = await db.setEntries.get(id)
+    if (!entry) return
+    await db.setEntries.delete(id)
+    const rest = await setsOf(entry.sessionId, entry.exerciseId)
+    await db.setEntries.bulkPut(rest.map((s, i) => ({ ...s, setNumber: i + 1 })))
+    const session = await db.sessions.get(entry.sessionId)
+    const left = await db.setEntries.where('sessionId').equals(entry.sessionId).count()
+    if (session && left === 0 && session.start === null && session.durationSec === null && !session.note) {
+      await db.sessions.delete(session.id)
+    }
+  })
+}
+
+async function setsOf(sessionId: string, exerciseId: string): Promise<SetEntry[]> {
+  return sortSets(await db.setEntries.where('sessionId').equals(sessionId).filter((s) => s.exerciseId === exerciseId).toArray())
+}
+
+// ---------- Abfragen ----------
+
+export interface PreviousSets {
+  date: DateKey
+  sets: SetEntry[]
+}
+
+/**
+ * Sätze der letzten Einheit mit dieser Übung vor dem Datum.
+ * Dasselbe Training geht vor, sonst zählt die letzte Einheit, in der die Übung vorkam.
+ */
+export async function previousSets(exerciseId: string, planDayId: string, date: DateKey): Promise<PreviousSets | null> {
+  const all = await db.setEntries.where('exerciseId').equals(exerciseId).toArray()
+  const ids = [...new Set(all.map((s) => s.sessionId))]
+  const sessions = (await db.sessions.bulkGet(ids))
+    .filter((s): s is Session => s !== undefined && s.date < date)
+    .sort((a, b) => b.date.localeCompare(a.date))
+  const session = sessions.find((s) => s.planDayId === planDayId) ?? sessions[0]
+  if (!session) return null
+  return { date: session.date, sets: sortSets(all.filter((s) => s.sessionId === session.id)) }
+}
+
+export interface PlannedExercise extends PlanExercise {
+  exercise: Exercise
+}
+
+export async function plannedExercises(planDayId: string): Promise<PlannedExercise[]> {
+  const items = await db.planExercises.where('planDayId').equals(planDayId).sortBy('order')
+  const exercises = await db.exercises.bulkGet(items.map((i) => i.exerciseId))
+  return items.flatMap((item, i) => (exercises[i] ? [{ ...item, exercise: exercises[i] }] : []))
+}
+
+export async function planDaysSorted(): Promise<PlanDay[]> {
+  return db.planDays.orderBy('order').toArray()
+}

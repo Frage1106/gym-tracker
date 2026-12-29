@@ -1,0 +1,49 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { CalendarDays, ChartLine, ChevronRight, ClipboardList, Dumbbell } from 'lucide-react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { findRunning } from '../db/actions'
+import { formatClock } from '../logic/format'
+import { useElapsed, useToday } from './hooks'
+
+const TABS = [
+  { to: '/', label: 'Heute', Icon: Dumbbell },
+  { to: '/woche', label: 'Woche', Icon: CalendarDays },
+  { to: '/plan', label: 'Plan', Icon: ClipboardList },
+  { to: '/verlauf', label: 'Verlauf', Icon: ChartLine },
+]
+
+export function BottomDock() {
+  const running = useLiveQuery(findRunning)
+  const elapsed = useElapsed(running?.start ?? null)
+  const today = useToday()
+  // Auf „Heute“ zeigt die Karte des Trainings die Uhr schon groß an.
+  const shownOnPage = useLocation().pathname === '/' && running?.date === today
+  return (
+    <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 border-t border-line/70 bg-floor">
+      <div className="mx-auto max-w-[30rem]">
+        {running && !shownOnPage && (
+          <Link
+            to={`/training/${running.date}/${running.planDayId}`}
+            className="press flex min-h-13 items-center gap-3 bg-yellow px-4 font-bold text-ink"
+          >
+            <span className="min-w-0 flex-1 truncate">{running.planName} läuft</span>
+            <span className="figures text-xl">{formatClock(elapsed)}</span>
+            <ChevronRight aria-hidden size={22} />
+          </Link>
+        )}
+        <nav aria-label="Bereiche" className="pb-safe flex pt-1">
+          {TABS.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className="press flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-sm font-semibold text-muted aria-[current=page]:text-yellow"
+            >
+              <Icon aria-hidden size={24} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,83 @@
+/** Kalendertage werden als lokaler Schlüssel "JJJJ-MM-TT" gespeichert, unabhängig von der Uhrzeit. */
+export type DateKey = string
+
+export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] as const
+export const WEEKDAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const
+const MONTHS = [
+  'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+  'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
+] as const
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+export function toDateKey(d: Date): DateKey {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function fromDateKey(key: DateKey): Date {
+  const [y, m, d] = key.split('-').map(Number)
+  return new Date(y!, m! - 1, d!)
+}
+
+export function isDateKey(value: unknown): value is DateKey {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateKey(fromDateKey(value)) === value
+}
+
+export function addDays(key: DateKey, days: number): DateKey {
+  const d = fromDateKey(key)
+  d.setDate(d.getDate() + days)
+  return toDateKey(d)
+}
+
+/** 1 = Montag … 7 = Sonntag */
+export function weekdayOf(key: DateKey): number {
+  return fromDateKey(key).getDay() || 7
+}
+
+export function mondayOf(key: DateKey): DateKey {
+  return addDays(key, 1 - weekdayOf(key))
+}
+
+/** Alle sieben Tage der Woche, Montag zuerst. */
+export function weekDates(key: DateKey): DateKey[] {
+  const monday = mondayOf(key)
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+}
+
+export function isoWeek(key: DateKey): number {
+  const thursday = addDays(mondayOf(key), 3)
+  const firstThursday = addDays(mondayOf(`${thursday.slice(0, 4)}-01-04`), 3)
+  const days = Math.round((fromDateKey(thursday).getTime() - fromDateKey(firstThursday).getTime()) / 86_400_000)
+  return days / 7 + 1
+}
+
+/** "Dienstag, 29. Dezember" */
+export function formatLong(key: DateKey): string {
+  const d = fromDateKey(key)
+  return `${WEEKDAYS[weekdayOf(key) - 1]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}`
+}
+
+/** "Mo, 28.12." */
+export function formatShort(key: DateKey): string {
+  const d = fromDateKey(key)
+  return `${WEEKDAYS_SHORT[weekdayOf(key) - 1]}, ${d.getDate()}.${d.getMonth() + 1}.`
+}
+
+/** "28.12." */
+export function formatDayMonth(key: DateKey): string {
+  const d = fromDateKey(key)
+  return `${d.getDate()}.${d.getMonth() + 1}.`
+}
+
+/** "Dezember 2026" */
+export function formatMonth(key: DateKey): string {
+  const d = fromDateKey(key)
+  return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+
+/** "Heute", "Gestern", sonst der ausgeschriebene Tag. */
+export function formatRelative(key: DateKey, today: DateKey): string {
+  if (key === today) return 'Heute'
+  if (key === addDays(today, -1)) return 'Gestern'
+  return formatLong(key)
+}
