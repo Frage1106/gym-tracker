@@ -3,12 +3,12 @@ import { CalendarDays, ChartLine, ChevronRight, ClipboardList, Dumbbell, Setting
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { findRunning } from '../db/actions'
 import { formatClock } from '../logic/format'
-import { useElapsed, useToday } from './hooks'
+import { useElapsed, useShownDay } from './hooks'
 
 const TABS = [
   { to: '/', label: 'Heute', Icon: Dumbbell },
-  { to: '/kalender', label: 'Kalender', Icon: CalendarDays },
   { to: '/plan', label: 'Plan', Icon: ClipboardList },
+  { to: '/kalender', label: 'Kalender', Icon: CalendarDays },
   { to: '/verlauf', label: 'Verlauf', Icon: ChartLine },
   { to: '/einstellungen', label: 'Einstellungen', Icon: Settings },
 ]
@@ -16,9 +16,9 @@ const TABS = [
 export function BottomDock() {
   const running = useLiveQuery(findRunning)
   const elapsed = useElapsed(running?.start ?? null)
-  const today = useToday()
+  const { day } = useShownDay()
   // Auf „Heute“ zeigt die Karte des Trainings die Uhr schon groß an.
-  const shownOnPage = useLocation().pathname === '/' && running?.date === today
+  const shownOnPage = useLocation().pathname === '/' && running?.date === day
   return (
     <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 border-t border-line/70 bg-floor">
       <div className="mx-auto max-w-[30rem]">

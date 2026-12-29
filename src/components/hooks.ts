@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { toDateKey, type DateKey } from '../logic/date'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { isDateKey, toDateKey, type DateKey } from '../logic/date'
 
 /** Heutiger Tag. Springt um, wenn die App über Mitternacht offen bleibt. */
 export function useToday(): DateKey {
@@ -15,6 +15,18 @@ export function useToday(): DateKey {
     }
   }, [])
   return today
+}
+
+/** Welchen Tag die Seite „Heute“ zeigt. Steht in der Adresse, damit man aus einem Training zu diesem Tag zurückkommt. */
+export function useShownDay(): { day: DateKey; today: DateKey; show: (day: DateKey) => void } {
+  const today = useToday()
+  const [params, setParams] = useSearchParams()
+  const chosen = params.get('tag')
+  return {
+    day: isDateKey(chosen) ? chosen : today,
+    today,
+    show: (day) => setParams(day === today ? {} : { tag: day }, { replace: true }),
+  }
 }
 
 /** Sekunden seit dem Start. Rechnet mit der Uhrzeit und stimmt deshalb auch nach gesperrtem Bildschirm. */
