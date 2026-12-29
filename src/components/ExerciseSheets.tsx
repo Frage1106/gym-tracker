@@ -106,9 +106,11 @@ function AddExercise({ planDayId, used, onDone }: { planDayId: string; used: str
   }
   return (
     <div className="space-y-4">
-      <TextField label="Name der Übung" value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Bankdrücken" maxLength={60} enterKeyHint="done" />
+      <div className="sheet-search -mx-4 px-4 pb-1">
+        <TextField label="Name der Übung" value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Bankdrücken" maxLength={60} enterKeyHint="done" />
+      </div>
       {matches.length > 0 && (
-        <ul className="max-h-72 space-y-2 overflow-y-auto overscroll-contain">
+        <ul className={`space-y-2 ${query && !exact ? 'max-h-72 overflow-y-auto overscroll-contain' : ''}`}>
           {matches.map((e) => (
             <li key={e.id}>
               <button type="button" onClick={() => setPicked(e)} className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-raised px-4 text-left">

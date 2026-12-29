@@ -63,6 +63,13 @@
     -webkit-text-size-adjust: 100%;
     overscroll-behavior: none;
   }
+  /*
+   * Direkt nach dem Start rechnet iOS die installierte App um die Statusleiste zu niedrig, alles Feste am unteren Rand
+   * sitzt dann zu hoch (WebKit-Fehler 301994). Eine Seite in voller Bildschirmhöhe korrigiert das.
+   */
+  @media (display-mode: standalone) {
+    html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+  }
   body {
     min-height: 100dvh;
     font-size: 1rem;
@@ -113,17 +120,26 @@
 @utility pb-safe { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
 
 dialog.sheet {
+  --sheet-max: calc(var(--sheet-space, 100dvh) - 2rem - env(safe-area-inset-top, 0px));
   position: fixed;
-  inset: auto 0 0 0;
+  inset: auto 0 var(--sheet-bottom, 0px) 0;
   margin: 0 auto;
   width: 100%;
   max-width: 30rem;
-  max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px));
+  max-height: var(--sheet-max);
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--color-mat);
   color: inherit;
   border-radius: 1.25rem 1.25rem 0 0;
+}
+/* Mit Suchfeld bleibt die Höhe gleich, sonst springt das Feld bei jedem Buchstaben mit der Trefferliste. */
+dialog.sheet:has(.sheet-search) { height: var(--sheet-max); }
+.sheet-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-mat);
 }
 dialog.sheet::backdrop { background: rgb(6 8 10 / 0.7); }
 dialog.sheet[open] { animation: sheet-in 260ms var(--ease-out); }

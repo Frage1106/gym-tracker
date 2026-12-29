@@ -43,6 +43,7 @@ const SHAPE: { [K in keyof Backup['data']]: Record<keyof Backup['data'][K][numbe
   exercises: { id, name: text, muscleGroup: text },
   planDays: {
     id, name: text, order: num,
+    favorite: (v) => v === undefined || typeof v === 'boolean',
     weekdays: (v) => Array.isArray(v) && v.every((w) => Number.isInteger(w) && w >= 1 && w <= 7),
   },
   planExercises: {

@@ -1,0 +1,155 @@
+import { Star, StarOff } from 'lucide-react'
+import { useEffect, useRef, type PointerEvent, type ReactNode } from 'react'
+
+const DELETE_WIDTH = 104
+const FAVORITE_AT = 76
+/** Pixel pro Millisekunde, ab denen ein kurzes, schnelles Wischen zählt */
+const FLICK = 0.5
+const SETTLE_MS = 240
+
+interface Drag {
+  startX: number
+  startY: number
+  /** Verschiebung der Zeile beim Losziehen, null = Richtung steht noch nicht fest */
+  from: number | null
+  lastX: number
+  lastT: number
+  velocity: number
+}
+
+/** Jenseits der Grenze folgt die Zeile nur noch schwer. */
+const resist = (x: number, limit: number) => (Math.abs(x) <= limit ? x : Math.sign(x) * (limit + (Math.abs(x) - limit) * 0.25))
+
+/** Listenzeile: nach rechts wischen setzt oder entfernt den Favoriten, nach links zeigt den Knopf zum Löschen. */
+export function SwipeRow({
+  favorite, open, onOpenChange, onFavorite, onDelete, children,
+}: {
+  favorite: boolean
+  /** Der Knopf zum Löschen ist sichtbar */
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onFavorite: () => void
+  onDelete: () => void
+  children: ReactNode
+}) {
+  const row = useRef<HTMLLIElement>(null)
+  const front = useRef<HTMLDivElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const swiped = useRef(false)
+
+  // Beim Ziehen direkt am Element, damit die Zeile ohne Neuzeichnen am Finger bleibt.
+  const position = () => new DOMMatrix(getComputedStyle(front.current!).transform).m41
+  const settle = (x: number) => {
+    front.current!.style.transition = `transform ${SETTLE_MS}ms var(--ease-out)`
+    front.current!.style.transform = `translateX(${x}px)`
+  }
+
+  useEffect(() => {
+    if (open) row.current!.dataset.side = 'delete'
+    settle(open ? -DELETE_WIDTH : 0)
+    if (!open) return
+    const closeOutside = (e: Event) => {
+      if (!row.current!.contains(e.target as Node)) onOpenChange(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
+  const onPointerDown = (e: PointerEvent) => {
+    swiped.current = false
+    if (!e.isPrimary || e.button !== 0) return
+    drag.current = { startX: e.clientX, startY: e.clientY, from: null, lastX: e.clientX, lastT: e.timeStamp, velocity: 0 }
+  }
+
+  const onPointerMove = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d || !e.isPrimary) return
+    if (d.from === null) {
+      const [dx, dy] = [Math.abs(e.clientX - d.startX), Math.abs(e.clientY - d.startY)]
+      if (dx < 8 && dy < 8) return
+      if (dy >= dx) {
+        drag.current = null
+        return
+      }
+      d.from = position()
+      d.startX = e.clientX
+      swiped.current = true
+      front.current!.setPointerCapture(e.pointerId)
+      front.current!.style.transition = 'none'
+    }
+    const raw = d.from + e.clientX - d.startX
+    // Aus der offenen Stellung führt der Weg nach rechts nur zurück, nicht gleich zum Favoriten.
+    const x = raw > 0 ? (d.from < 0 ? raw * 0.25 : resist(raw, FAVORITE_AT + 12)) : resist(raw, DELETE_WIDTH)
+    front.current!.style.transform = `translateX(${x}px)`
+    if (x !== 0) row.current!.dataset.side = x > 0 ? 'favorite' : 'delete'
+    row.current!.toggleAttribute('data-armed', d.from >= 0 && x >= FAVORITE_AT)
+    if (e.timeStamp > d.lastT) d.velocity = (e.clientX - d.lastX) / (e.timeStamp - d.lastT)
+    d.lastX = e.clientX
+    d.lastT = e.timeStamp
+  }
+
+  const onPointerUp = (e: PointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    if (!d || d.from === null) return
+    const x = position()
+    const velocity = e.timeStamp - d.lastT < 80 ? d.velocity : 0
+    if (x > 0) {
+      settle(0)
+      onOpenChange(false)
+      // Erst zurückgleiten, dann umsortieren
+      if (d.from >= 0 && (x >= FAVORITE_AT || (velocity > FLICK && x > 24))) setTimeout(onFavorite, SETTLE_MS)
+      return
+    }
+    const show = velocity < -FLICK || (velocity < FLICK && x < -DELETE_WIDTH / 2)
+    settle(show ? -DELETE_WIDTH : 0)
+    onOpenChange(show)
+  }
+
+  const onPointerCancel = () => {
+    if (drag.current && drag.current.from !== null) settle(open ? -DELETE_WIDTH : 0)
+    drag.current = null
+  }
+
+  return (
+    <li ref={row} className="group/swipe relative overflow-hidden">
+      <div
+        aria-hidden
+        className="invisible absolute inset-y-0 left-0 flex w-1/2 items-center bg-raised pl-6 text-muted transition-colors duration-150 group-data-armed/swipe:bg-yellow group-data-armed/swipe:text-ink group-data-[side=favorite]/swipe:visible"
+      >
+        {favorite ? <StarOff size={28} /> : <Star size={28} className="group-data-armed/swipe:fill-current" />}
+      </div>
+      <button
+        type="button"
+        onClick={onDelete}
+        className="invisible absolute inset-y-0 right-0 flex w-1/2 items-center justify-end bg-red font-bold text-on-red group-data-[side=delete]/swipe:visible"
+      >
+        <span className="w-26 text-center">Löschen</span>
+      </button>
+      <div
+        ref={front}
+        className="relative flex touch-pan-y items-center bg-mat select-none [-webkit-touch-callout:none]"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onDragStart={(e) => e.preventDefault()}
+        onTransitionEnd={(e) => {
+          if (e.target !== front.current || drag.current?.from != null || position() !== 0) return
+          delete row.current!.dataset.side
+          row.current!.removeAttribute('data-armed')
+        }}
+        onClickCapture={(e) => {
+          // Nach dem Wischen soll nichts aufgehen, bei offener Zeile schließt ein Tipp sie nur.
+          if (!swiped.current && !open) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (!swiped.current) onOpenChange(false)
+          swiped.current = false
+        }}
+      >
+        {children}
+      </div>
+    </li>
+  )
+}

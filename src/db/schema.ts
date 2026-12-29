@@ -19,6 +19,8 @@ export interface PlanDay {
   /** 1 = Montag … 7 = Sonntag. Ein Training kann an mehreren Tagen liegen, ein Tag hat höchstens ein Training. */
   weekdays: number[]
   order: number
+  /** Favoriten stehen in jeder Liste oben. Fehlt bei älteren Einträgen. */
+  favorite?: boolean
 }
 
 export interface PlanExercise {

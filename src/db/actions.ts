@@ -53,8 +53,16 @@ function reordered<T extends { id: string; order: number }>(items: T[], id: stri
 
 export async function movePlanDay(id: string, step: -1 | 1): Promise<void> {
   await db.transaction('rw', db.planDays, async () => {
-    await db.planDays.bulkPut(reordered(await db.planDays.toArray(), id, step))
+    const days = (await planDaysSorted()).map((p, order) => ({ ...p, order }))
+    const from = days.findIndex((p) => p.id === id)
+    // Favoriten bleiben oben: getauscht wird nur innerhalb der eigenen Gruppe.
+    if (!days[from + step] || isFavorite(days[from + step]!) !== isFavorite(days[from]!)) return
+    await db.planDays.bulkPut(reordered(days, id, step))
   })
+}
+
+export async function togglePlanDayFavorite(id: string): Promise<void> {
+  await db.planDays.where('id').equals(id).modify((p) => { p.favorite = !p.favorite })
 }
 
 export async function movePlanExercise(id: string, step: -1 | 1): Promise<void> {
@@ -260,6 +268,10 @@ export async function plannedExercises(planDayId: string): Promise<PlannedExerci
   return items.flatMap((item, i) => (exercises[i] ? [{ ...item, exercise: exercises[i] }] : []))
 }
 
+export const isFavorite = (p: PlanDay) => p.favorite === true
+
+/** Favoriten zuerst, sonst in der selbst gewählten Reihenfolge. */
 export async function planDaysSorted(): Promise<PlanDay[]> {
-  return db.planDays.orderBy('order').toArray()
+  const days = await db.planDays.orderBy('order').toArray()
+  return days.sort((a, b) => Number(isFavorite(b)) - Number(isFavorite(a)))
 }

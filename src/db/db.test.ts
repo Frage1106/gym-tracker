@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   addPlanExercise, assignWeekday, createExercise, createPlanDay, DEFAULT_TARGET, deletePlanDay, deleteSession, deleteSet,
   endTraining, findRunning, findSession, logSet, movePlanDay, movePlanExercise, plannedExercises, planDaysSorted,
-  previousSets, renamePlanDay, setDuration, startTraining, updateExercise, updateSet,
+  previousSets, renamePlanDay, setDuration, startTraining, togglePlanDayFavorite, updateExercise, updateSet,
 } from './actions'
 import { createBackup, importBackup, parseBackup } from './backup'
 import Dexie from 'dexie'
@@ -47,6 +47,27 @@ describe('Wochenplan', () => {
     await addPlanExercise(push, await createExercise('Dips', 'Trizeps'), DEFAULT_TARGET)
     await movePlanExercise((await plannedExercises(push))[0]!.id, 1)
     expect((await plannedExercises(push)).map((x) => x.exercise.name)).toEqual(['Dips', 'Bankdrücken'])
+  })
+  it('Favoriten stehen oben, auch nach dem Verschieben und im Backup', async () => {
+    const { push, pull } = await setup()
+    const legs = await createPlanDay('Beine')
+    const names = async () => (await planDaysSorted()).map((p) => p.name)
+    await togglePlanDayFavorite(legs)
+    expect(await names()).toEqual(['Beine', 'Push', 'Pull'])
+    await movePlanDay(legs, 1) // über die Grenze der Favoriten geht es nicht
+    await movePlanDay(push, -1)
+    expect(await names()).toEqual(['Beine', 'Push', 'Pull'])
+    await movePlanDay(pull, -1)
+    expect(await names()).toEqual(['Beine', 'Pull', 'Push'])
+    await togglePlanDayFavorite(push)
+    expect(await names()).toEqual(['Beine', 'Push', 'Pull'])
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.planDays.clear()
+    await importBackup(backup)
+    expect(await names()).toEqual(['Beine', 'Push', 'Pull'])
+    await togglePlanDayFavorite(legs)
+    await togglePlanDayFavorite(push)
+    expect(await names()).toEqual(['Beine', 'Pull', 'Push'])
   })
   it('verhindert doppelte Übungen', async () => {
     const { push, bench } = await setup()

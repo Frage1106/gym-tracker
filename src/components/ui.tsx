@@ -217,6 +217,32 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()
   }, [open])
+  // iOS schiebt die Tastatur über die Seite, statt sie zu verkleinern. Das Fenster passt sich dem sichtbaren Rest an.
+  useEffect(() => {
+    const dialog = ref.current!
+    const viewport = window.visualViewport
+    if (!open || !viewport) return
+    const fit = () => {
+      if (viewport.scale > 1.01) return // von Hand vergrößert
+      const covered = document.documentElement.clientHeight - viewport.offsetTop - viewport.height
+      dialog.style.setProperty('--sheet-bottom', `${Math.max(0, covered)}px`)
+      dialog.style.setProperty('--sheet-space', `${viewport.height}px`)
+    }
+    const onResize = () => {
+      fit()
+      const field = document.activeElement
+      if (field && field !== dialog && dialog.contains(field)) field.scrollIntoView({ block: 'nearest' })
+    }
+    fit()
+    viewport.addEventListener('resize', onResize)
+    viewport.addEventListener('scroll', fit)
+    return () => {
+      viewport.removeEventListener('resize', onResize)
+      viewport.removeEventListener('scroll', fit)
+      dialog.style.removeProperty('--sheet-bottom')
+      dialog.style.removeProperty('--sheet-space')
+    }
+  }, [open])
   return (
     <dialog
       ref={ref}
