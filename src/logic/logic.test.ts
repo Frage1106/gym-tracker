@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { PlanDay, Session, SetEntry, SetType } from '../db/schema'
 import { addDays, formatRelative, isDateKey, isoWeek, mondayOf, weekDates, weekdayOf } from './date'
 import { formatClock, formatDuration, parseReps, parseWeight, weightToInput, formatSets } from './format'
-import { buildRows, nextType, setsPerMuscle, suggest, topSet, volume } from './sets'
+import { setsPerMuscle, topSet, volume } from './sets'
+import { buildRows, plannedRows, withRowAdded, withRowRemoved, withRowType, withTexts, type SetRow } from './rows'
+import { summarize, summaryText, trainingCount } from './summary'
+import type { ExerciseDraft } from '../db/draft'
 import { dayStatus } from './week'
 
 let n = 0
@@ -71,40 +74,41 @@ describe('Sätze', () => {
   const plan = (warmupSets: number, sets: number) => ({ warmupSets, sets })
   const previous = [set('warmup', 40, 12), set('work', 80, 8), set('work', 80, 7), set('work', 77.5, 8)]
 
-  it('beginnt mit den Aufwärmsätzen aus dem Plan, danach Arbeitssätze', () => {
-    expect(nextType([], plan(1, 3))).toBe('warmup')
-    expect(suggest('warmup', [], previous)).toMatchObject({ number: 1, weight: 40, reps: 12 })
-    const logged = [set('warmup', 40, 12)]
-    expect(nextType(logged, plan(1, 3))).toBe('work')
-    expect(nextType(logged, plan(2, 3))).toBe('warmup')
-    expect(nextType([set('work', 80, 8)], plan(2, 3))).toBe('work')
-    expect(suggest('work', logged, previous)).toMatchObject({ number: 1, weight: 80, reps: 8 })
-  })
-  it('füllt jeden Satz mit seinem eigenen Vorgänger', () => {
-    const logged = [set('work', 82.5, 8), set('work', 82.5, 7)]
-    expect(suggest('work', logged, previous)).toMatchObject({ number: 3, weight: 77.5, reps: 8 })
-  })
-  it('zusätzliche Sätze übernehmen den letzten Satz von heute', () => {
-    const logged = [set('work', 82.5, 8), set('work', 82.5, 7), set('work', 80, 8)]
-    expect(suggest('work', logged, previous)).toMatchObject({ number: 4, weight: 80, reps: 8, previous: null })
-  })
-  it('ohne Vorwerte bleibt die Eingabe leer', () => {
-    expect(nextType([], plan(0, 3))).toBe('work')
-    expect(suggest('work', [], [])).toEqual({ number: 1, weight: null, reps: null, previous: null })
-  })
-  it('zeigt offene und erledigte Zeilen mit Vorwert', () => {
-    const rows = buildRows([set('warmup', 45, 10)], previous, plan(1, 3))
-    expect(rows.map((r) => [r.type, r.number, r.logged?.weight ?? null, r.previous?.weight ?? null])).toEqual([
-      ['warmup', 1, 45, 40], ['work', 1, null, 80], ['work', 2, null, 80], ['work', 3, null, 77.5],
+  const at = (setNumber: number, type: SetType, weight: number, reps: number) => ({ ...set(type, weight, reps), setNumber })
+  const show = (rows: SetRow[]) => rows.map((r) => [r.position, r.type, r.number, r.logged?.weight ?? null, r.suggested?.weight ?? null])
+
+  it('zeigt zuerst die Aufwärmsätze aus dem Plan, jede Reihe mit dem Wert vom letzten Mal', () => {
+    expect(show(buildRows([], previous, plannedRows(plan(1, 3))))).toEqual([
+      [1, 'warmup', 1, null, 40], [2, 'work', 1, null, 80], [3, 'work', 2, null, 80], [4, 'work', 3, null, 77.5],
     ])
   })
-  it('übersprungene Aufwärmsätze verschwinden nach dem ersten Arbeitssatz', () => {
-    expect(buildRows([set('work', 80, 8)], previous, plan(1, 3)).every((r) => r.type === 'work')).toBe(true)
+  it('abgehakte Sätze stehen an ihrem Platz, egal in welcher Reihenfolge', () => {
+    expect(show(buildRows([at(3, 'work', 85, 6), at(1, 'warmup', 45, 10)], previous, plannedRows(plan(1, 2))))).toEqual([
+      [1, 'warmup', 1, 45, 40], [2, 'work', 1, null, 80], [3, 'work', 2, 85, 80],
+    ])
   })
-  it('der Plan bestimmt die Zahl der Aufwärmsätze, nicht das letzte Mal', () => {
-    const types = (warmupSets: number) => buildRows([], previous, plan(warmupSets, 1)).map((r) => [r.type, r.previous?.weight ?? null])
-    expect(types(0)).toEqual([['work', 80]])
-    expect(types(2)).toEqual([['warmup', 40], ['warmup', null], ['work', 80]])
+  it('zusätzliche Reihen übernehmen den letzten Satz von heute, sonst den letzten vom letzten Mal', () => {
+    const logged = [at(1, 'work', 82.5, 8), at(2, 'work', 82.5, 7), at(3, 'work', 85, 8)]
+    expect(buildRows(logged, previous, plannedRows(plan(0, 4))).at(-1)).toMatchObject({ number: 4, previous: null, suggested: { weight: 85 } })
+    expect(buildRows([], previous, plannedRows(plan(0, 4))).at(-1)).toMatchObject({ number: 4, previous: null, suggested: { weight: 77.5 } })
+    expect(buildRows([], [], plannedRows(plan(0, 1)))[0]).toMatchObject({ suggested: null })
+  })
+  it('keine gespeicherte Reihe verschwindet: mehr als im Plan, doppelte Nummern, Lücken', () => {
+    const logged = [at(1, 'work', 50, 5), at(1, 'work', 55, 5), at(5, 'work', 60, 5)]
+    expect(show(buildRows(logged, [], []))).toEqual([[1, 'work', 1, 50, null], [2, 'work', 2, 55, 50], [5, 'work', 3, 60, 55]])
+  })
+  it('Reihen hinzufügen, umstellen und entfernen, getippte Werte wandern mit', () => {
+    const rows = (d: ExerciseDraft) => buildRows([], [], d.rows ?? plannedRows(plan(0, 2)))
+    let d = withRowAdded({}, rows({}))
+    expect(d.rows).toEqual(['work', 'work', 'work'])
+    d = withTexts(withTexts(d, 3, { weight: '90' }), 3, { reps: '5' })
+    d = withRowType(d, rows(d), 1, 'warmup')
+    expect(rows(d).map((r) => [r.type, r.number])).toEqual([['warmup', 1], ['work', 1], ['work', 2]])
+    d = withRowRemoved(d, rows(d), 2)
+    expect(d).toEqual({ rows: ['warmup', 'work'], texts: { 2: { weight: '90', reps: '5' } } })
+    expect(withTexts(d, 2, null).texts).toEqual({})
+  })
+  it('nennt die Sätze im Plan', () => {
     expect([formatSets(plan(0, 1)), formatSets(plan(1, 3)), formatSets(plan(2, 3))]).toEqual(['1\u00a0Arbeitssatz', '1\u00a0Aufwärmsatz, 3\u00a0Arbeitssätze', '2\u00a0Aufwärmsätze, 3\u00a0Arbeitssätze'])
   })
   it('Auswertungen zählen nur Arbeitssätze', () => {
@@ -114,6 +118,26 @@ describe('Sätze', () => {
     expect(setsPerMuscle([set('work', 1, 1, 'Rücken'), set('work', 1, 1), set('work', 1, 1), set('warmup', 1, 1, 'Rücken')])).toEqual([
       { muscle: 'Brust', count: 2 }, { muscle: 'Rücken', count: 1 },
     ])
+  })
+})
+
+describe('Zusammenfassung', () => {
+  const session = (id: string, date: string, start: number | null = null): Session => ({
+    id, date, planDayId: 'p', planName: 'Push', start, end: null, durationSec: 3600, note: '',
+  })
+  it('zählt das Training insgesamt und in seiner Woche', () => {
+    const all = [session('d', '2026-12-29', 9), session('a', '2026-12-20'), session('b', '2026-12-28'), session('c', '2026-12-29', 5)]
+    expect(trainingCount(all[0]!, all)).toEqual({ total: 4, week: 3 })
+    expect(trainingCount(all[3]!, all)).toEqual({ total: 3, week: 2 })
+    expect(trainingCount(all[1]!, all)).toEqual({ total: 1, week: 1 })
+  })
+  it('rechnet mit Arbeitssätzen und nennt den besten Satz je Übung', () => {
+    const other = { ...set('warmup', 20, 10), exerciseId: 'x', exerciseName: 'Dips', createdAt: 1e9 }
+    const summary = summarize([set('warmup', 40, 10), set('work', 80, 8), set('work', 82.5, 6), other])
+    expect(summary).toMatchObject({ volume: 1135, sets: 2, reps: 14, exercises: [{ name: 'Bankdrücken', best: { weight: 82.5, reps: 6 } }, { name: 'Dips', best: null }] })
+    expect(summaryText(session('a', '2026-12-29'), summary)).toBe(
+      'Push, Dienstag, 29. Dezember · 1 Std\n1.135 kg Volumen, 2 Sätze, 14 Wdh.\n\nBankdrücken: 82,5 kg × 6\nDips: nur aufgewärmt',
+    )
   })
 })
 

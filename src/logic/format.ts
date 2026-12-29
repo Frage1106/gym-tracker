@@ -18,7 +18,6 @@ export function formatDuration(totalSec: number): string {
   return m === 0 ? `${h} Std` : `${h} Std ${m} Min`
 }
 
-/** Satzpause: "2:00 Min" */
 /** „1 Aufwärmsatz, 3 Arbeitssätze“, ohne Aufwärmsätze nur der zweite Teil. Zahl und Wort bleiben in einer Zeile. */
 export function formatSets({ warmupSets, sets }: { warmupSets: number; sets: number }): string {
   const parts = [plural(sets, 'Arbeitssatz', 'Arbeitssätze')]
@@ -26,6 +25,7 @@ export function formatSets({ warmupSets, sets }: { warmupSets: number; sets: num
   return parts.map((p) => p.replace(' ', '\u00a0')).join(', ')
 }
 
+/** Satzpause: "2:00 Min" */
 export function formatRest(sec: number): string {
   return `${Math.floor(sec / 60)}:${pad(sec % 60)} Min`
 }

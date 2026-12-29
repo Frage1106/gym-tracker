@@ -1,24 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useParams } from 'react-router-dom'
+import { SetList } from '../components/SetList'
 import { WeightChart } from '../components/WeightChart'
 import { BackHeader, Page, SectionTitle } from '../components/ui'
-import { db, type Session } from '../db/schema'
+import { exerciseHistory } from '../db/actions'
+import { db } from '../db/schema'
 import { formatLong, fromDateKey } from '../logic/date'
-import { formatNumber } from '../logic/format'
-import { groupBy } from '../logic/group'
-import { sortSets, topSet } from '../logic/sets'
+import { topSet } from '../logic/sets'
 
 async function load(id: string) {
-  const exercise = (await db.exercises.get(id)) ?? null
-  const sets = await db.setEntries.where('exerciseId').equals(id).toArray()
-  const bySession = groupBy(sets, (s) => s.sessionId)
-  const sessions = (await db.sessions.bulkGet([...bySession.keys()])).filter((s): s is Session => s !== undefined)
-  return {
-    exercise,
-    units: sessions
-      .map((session) => ({ session, sets: sortSets(bySession.get(session.id)!) }))
-      .sort((a, b) => a.session.date.localeCompare(b.session.date)),
-  }
+  return { exercise: (await db.exercises.get(id)) ?? null, units: await exerciseHistory(id) }
 }
 
 export function ExercisePage() {
@@ -45,14 +36,7 @@ export function ExercisePage() {
                 <Link to={`/einheit/${session.id}`} className="press block rounded-2xl bg-mat px-4 py-3">
                   <span className="block font-bold">{formatLong(session.date)} {fromDateKey(session.date).getFullYear()}</span>
                   <span className="block text-muted">{session.planName}</span>
-                  <span className="figures mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                    {sets.map((s) => (
-                      <span key={s.id} className={s.type === 'warmup' ? 'text-muted' : 'font-bold'}>
-                        {s.type === 'warmup' && <><span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-blue" /><span className="sr-only">Aufwärmsatz </span></>}
-                        {formatNumber(s.weight)} kg × {s.reps}
-                      </span>
-                    ))}
-                  </span>
+                  <SetList sets={sets} />
                 </Link>
               </li>
             ))}

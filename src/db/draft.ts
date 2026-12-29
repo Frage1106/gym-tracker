@@ -1,39 +1,45 @@
-import type { DateKey } from '../logic/date'
 import type { SetType } from './schema'
 
-/** Getippte, noch nicht gespeicherte Werte. Überstehen Reload und App-Wechsel. */
-export interface Draft {
-  date: DateKey
-  planDayId: string
-  exerciseId: string
-  type: SetType
-  number: number
-  weight: string
-  reps: string
+/** Getippte Werte eines Satzes, der noch nicht abgehakt ist */
+export interface SetTexts {
+  weight?: string
+  reps?: string
+  note?: string
 }
 
-const KEY = 'gym-tracker-draft'
+/** Was an einer Übung vom Plan abweicht, aber noch nicht als Satz in der Datenbank steht */
+export interface ExerciseDraft {
+  /** Satzreihen nach Hinzufügen, Entfernen oder Ändern der Satzart. null = Platz ohne Reihe */
+  rows?: (SetType | null)[]
+  /** Nach Platz der Reihe, ab 1 */
+  texts?: Record<number, SetTexts>
+}
 
-export function readDraft(date: DateKey, planDayId: string): Draft | null {
+/** Nach Übung */
+export type Draft = Record<string, ExerciseDraft>
+
+const storageKey = (key: string) => `gym-tracker-entwurf:${key}`
+
+/** Entwürfe überstehen Reload und App-Wechsel. Jede Einheit hat ihren eigenen. */
+export function readDraft(key: string): Draft {
   try {
-    const d = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Draft | null
-    return d && d.date === date && d.planDayId === planDayId ? d : null
+    return (JSON.parse(localStorage.getItem(storageKey(key)) ?? 'null') as Draft | null) ?? {}
   } catch {
-    return null
+    return {}
   }
 }
 
-export function saveDraft(draft: Draft) {
+export function saveDraft(key: string, draft: Draft) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(draft))
+    localStorage.setItem(storageKey(key), JSON.stringify(draft))
   } catch {
     // Der Entwurf ist nur ein Komfort, gespeicherte Sätze liegen in der Datenbank.
   }
 }
 
-export function clearDraft() {
+export function clearDraft(key: string) {
   try {
-    localStorage.removeItem(KEY)
+    localStorage.removeItem(storageKey(key))
   } catch {
     // siehe oben
   }

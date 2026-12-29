@@ -5,7 +5,7 @@ import { Button, NumberField, Segmented } from './ui'
 
 const WEIGHT_STEP = 2.5
 
-export const SET_TYPES: { value: SetType; label: string }[] = [
+const SET_TYPES: { value: SetType; label: string }[] = [
   { value: 'warmup', label: 'Aufwärmsatz' },
   { value: 'work', label: 'Arbeitssatz' },
 ]
@@ -93,9 +93,4 @@ export function SetForm({
       <Button type="submit" variant="primary" disabled={busy} className="w-full">{submitLabel}</Button>
     </form>
   )
-}
-
-/** Blau = Aufwärmsatz, Weiß = Arbeitssatz. Steht immer neben dem ausgeschriebenen Namen. */
-export function SetDot({ type }: { type: SetType }) {
-  return <span aria-hidden className={`inline-block size-2 shrink-0 rounded-full ${type === 'warmup' ? 'bg-blue' : 'bg-chalk'}`} />
 }

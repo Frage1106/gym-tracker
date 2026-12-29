@@ -45,6 +45,8 @@ export interface Session {
   /** Beim Beenden aus Start und Ende berechnet, danach von Hand korrigierbar */
   durationSec: number | null
   note: string
+  /** Körpergewicht in kg. Fehlt bei älteren Einträgen. */
+  bodyweight?: number | null
 }
 
 export interface SetEntry {
@@ -54,10 +56,13 @@ export interface SetEntry {
   /** Kopien beim Eintragen, aus demselben Grund wie planName */
   exerciseName: string
   muscleGroup: string
+  /** Platz innerhalb der Übung, ab 1 */
   setNumber: number
   type: SetType
   weight: number
   reps: number
+  /** Fehlt bei älteren Einträgen. */
+  note?: string
   createdAt: number
 }
 

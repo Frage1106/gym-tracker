@@ -1,5 +1,6 @@
 import { newId } from '../logic/id'
 import type { DateKey } from '../logic/date'
+import { groupBy } from '../logic/group'
 import { sortSets } from '../logic/sets'
 import { isRunning } from '../logic/week'
 import { db, type Exercise, type PlanDay, type PlanExercise, type Session, type SetEntry, type SetType } from './schema'
@@ -124,10 +125,18 @@ export async function findSession(date: DateKey, planDayId: string): Promise<Ses
   return db.sessions.where('date').equals(date).filter((s) => s.planDayId === planDayId).first()
 }
 
+/** Welche Einheit gemeint ist. Ohne sessionId die des Tages, die dann bei Bedarf erst entsteht. */
+export interface SessionRef {
+  date: DateKey
+  planDayId: string
+  sessionId?: string
+}
+
 /** Muss in einer Transaktion mit planDays und sessions laufen. */
-async function getOrCreateSession(date: DateKey, planDayId: string): Promise<Session> {
-  const existing = await findSession(date, planDayId)
+async function getOrCreateSession({ date, planDayId, sessionId }: SessionRef): Promise<Session> {
+  const existing = sessionId ? await db.sessions.get(sessionId) : await findSession(date, planDayId)
   if (existing) return existing
+  if (sessionId) throw new UserError('Diese Einheit gibt es nicht mehr.')
   const plan = await db.planDays.get(planDayId)
   if (!plan) throw new UserError('Dieses Training gibt es nicht mehr.')
   const session: Session = {
@@ -145,7 +154,7 @@ export async function startTraining(date: DateKey, planDayId: string, now = Date
       if (running.date === date && running.planDayId === planDayId) return
       throw new UserError(`„${running.planName}“ läuft noch. Beende es zuerst.`)
     }
-    const session = await getOrCreateSession(date, planDayId)
+    const session = await getOrCreateSession({ date, planDayId })
     if (session.end !== null) throw new UserError('Dieses Training ist schon beendet.')
     await db.sessions.update(session.id, { start: now, durationSec: null })
   })
@@ -159,16 +168,29 @@ export async function endTraining(sessionId: string, now = Date.now()): Promise<
   })
 }
 
-/** Dauer von Hand, für nachgetragene oder zu spät beendete Einheiten. */
-export async function setDuration(date: DateKey, planDayId: string, minutes: number): Promise<void> {
-  await db.transaction('rw', db.planDays, db.sessions, async () => {
-    const session = await getOrCreateSession(date, planDayId)
-    await db.sessions.update(session.id, { durationSec: minutes * 60 })
+/** Zu früh beendet: der Timer läuft vom ursprünglichen Start an weiter. */
+export async function resumeTraining(id: string): Promise<void> {
+  await db.transaction('rw', db.sessions, async () => {
+    const running = await findRunning()
+    if (running && running.id !== id) throw new UserError(`„${running.planName}“ läuft noch. Beende es zuerst.`)
+    await db.sessions.where('id').equals(id).filter((s) => s.start !== null).modify({ end: null, durationSec: null })
   })
 }
 
-export async function setNote(sessionId: string, note: string): Promise<void> {
-  await db.sessions.update(sessionId, { note })
+/** Angaben zur ganzen Einheit. Legt sie an, falls noch kein Satz eingetragen ist. */
+export async function updateSession(at: SessionRef, changes: Partial<Pick<Session, 'note' | 'bodyweight' | 'durationSec'>>): Promise<void> {
+  await db.transaction('rw', db.planDays, db.sessions, async () => {
+    const session = await getOrCreateSession(at)
+    await db.sessions.update(session.id, changes)
+  })
+}
+
+/** Uhrzeiten von Hand. end = null lässt das Training weiterlaufen. Die Dauer ergibt sich daraus. */
+export async function setTimes(at: SessionRef, start: number, end: number | null): Promise<void> {
+  await db.transaction('rw', db.planDays, db.sessions, async () => {
+    const session = await getOrCreateSession(at)
+    await db.sessions.update(session.id, { start, end, durationSec: end === null ? null : Math.round((end - start) / 1000) })
+  })
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -180,21 +202,29 @@ export async function deleteSession(id: string): Promise<void> {
 
 // ---------- Sätze ----------
 
-export interface NewSet {
-  date: DateKey
-  planDayId: string
+export interface NewSet extends SessionRef {
   exerciseId: string
   type: SetType
   weight: number
   reps: number
+  note?: string
+  /** Platz innerhalb der Übung. Ohne Angabe kommt der Satz ans Ende. */
+  position?: number
 }
 
 export async function logSet(input: NewSet, now = Date.now()): Promise<string> {
   return db.transaction('rw', db.planDays, db.sessions, db.exercises, db.setEntries, async () => {
-    const session = await getOrCreateSession(input.date, input.planDayId)
+    const session = await getOrCreateSession(input)
     const exercise = await db.exercises.get(input.exerciseId)
     if (!exercise) throw new UserError('Diese Übung gibt es nicht mehr.')
     const own = await setsOf(session.id, input.exerciseId)
+    const { weight, reps, type, note } = input
+    // Ein Doppeltipp darf denselben Satz nicht zweimal anlegen.
+    const existing = own.find((s) => s.setNumber === input.position)
+    if (existing) {
+      await db.setEntries.update(existing.id, { weight, reps, type, ...(note !== undefined && { note }) })
+      return existing.id
+    }
     const id = newId()
     await db.setEntries.add({
       id,
@@ -202,34 +232,48 @@ export async function logSet(input: NewSet, now = Date.now()): Promise<string> {
       exerciseId: exercise.id,
       exerciseName: exercise.name,
       muscleGroup: exercise.muscleGroup,
-      setNumber: own.length + 1,
-      type: input.type,
-      weight: input.weight,
-      reps: input.reps,
+      setNumber: input.position ?? (own.at(-1)?.setNumber ?? 0) + 1,
+      type,
+      weight,
+      reps,
+      ...(note && { note }),
       createdAt: now,
     })
     return id
   })
 }
 
-export async function updateSet(id: string, changes: Pick<SetEntry, 'type' | 'weight' | 'reps'>): Promise<void> {
-  await db.setEntries.update(id, { type: changes.type, weight: changes.weight, reps: changes.reps })
+export async function updateSet(id: string, changes: Partial<Pick<SetEntry, 'type' | 'weight' | 'reps' | 'note'>>): Promise<void> {
+  await db.setEntries.update(id, changes)
 }
 
-/** Löscht einen Satz und schließt die Lücke in der Nummerierung. Eine dadurch leere Einheit ohne Zeit verschwindet. */
-export async function deleteSet(id: string): Promise<void> {
+/** Nimmt den Haken zurück. Der Platz bleibt frei, die Sätze danach behalten ihre Nummer. */
+export async function unlogSet(id: string): Promise<void> {
   await db.transaction('rw', db.sessions, db.setEntries, async () => {
     const entry = await db.setEntries.get(id)
     if (!entry) return
     await db.setEntries.delete(id)
-    const rest = await setsOf(entry.sessionId, entry.exerciseId)
-    await db.setEntries.bulkPut(rest.map((s, i) => ({ ...s, setNumber: i + 1 })))
-    const session = await db.sessions.get(entry.sessionId)
-    const left = await db.setEntries.where('sessionId').equals(entry.sessionId).count()
-    if (session && left === 0 && session.start === null && session.durationSec === null && !session.note) {
-      await db.sessions.delete(session.id)
-    }
+    await deleteIfEmpty(entry.sessionId)
   })
+}
+
+/** Entfernt eine Satzreihe samt gespeichertem Satz, alles danach rückt einen Platz auf. */
+export async function removeRow(sessionId: string, exerciseId: string, position: number): Promise<void> {
+  await db.transaction('rw', db.sessions, db.setEntries, async () => {
+    const own = await setsOf(sessionId, exerciseId)
+    await db.setEntries.bulkDelete(own.filter((s) => s.setNumber === position).map((s) => s.id))
+    await db.setEntries.bulkPut(own.filter((s) => s.setNumber > position).map((s) => ({ ...s, setNumber: s.setNumber - 1 })))
+    await deleteIfEmpty(sessionId)
+  })
+}
+
+/** Eine Einheit ohne Sätze, Zeit und Angaben verschwindet wieder. */
+async function deleteIfEmpty(sessionId: string): Promise<void> {
+  const session = await db.sessions.get(sessionId)
+  const left = await db.setEntries.where('sessionId').equals(sessionId).count()
+  if (session && left === 0 && session.start === null && session.durationSec === null && !session.note && !session.bodyweight) {
+    await db.sessions.delete(sessionId)
+  }
 }
 
 async function setsOf(sessionId: string, exerciseId: string): Promise<SetEntry[]> {
@@ -256,6 +300,15 @@ export async function previousSets(exerciseId: string, planDayId: string, date: 
   const session = sessions.find((s) => s.planDayId === planDayId) ?? sessions[0]
   if (!session) return null
   return { date: session.date, sets: sortSets(all.filter((s) => s.sessionId === session.id)) }
+}
+
+/** Alle Einheiten mit dieser Übung, älteste zuerst. */
+export async function exerciseHistory(exerciseId: string): Promise<{ session: Session; sets: SetEntry[] }[]> {
+  const bySession = groupBy(await db.setEntries.where('exerciseId').equals(exerciseId).toArray(), (s) => s.sessionId)
+  const sessions = (await db.sessions.bulkGet([...bySession.keys()])).filter((s): s is Session => s !== undefined)
+  return sessions
+    .map((session) => ({ session, sets: sortSets(bySession.get(session.id)!) }))
+    .sort((a, b) => a.session.date.localeCompare(b.session.date))
 }
 
 export interface PlannedExercise extends PlanExercise {

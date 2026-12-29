@@ -63,6 +63,28 @@ export function formatShort(key: DateKey): string {
   return `${WEEKDAYS_SHORT[weekdayOf(key) - 1]}, ${d.getDate()}.${d.getMonth() + 1}.`
 }
 
+/** "29. Dez.", in anderen Jahren "29. Dez. 2025" */
+export function formatDay(key: DateKey, today: DateKey): string {
+  const d = fromDateKey(key)
+  const month = MONTHS[d.getMonth()]!
+  return `${d.getDate()}. ${month.length > 4 ? `${month.slice(0, 3)}.` : month}${key.slice(0, 4) === today.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}`
+}
+
+/** "17:52" */
+export function formatTime(ms: number): string {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** Uhrzeit "17:52" an einem Tag als Zeitstempel, null bei ungültiger Eingabe. */
+export function timeOn(key: DateKey, time: string): number | null {
+  const m = /^(\d{2}):(\d{2})/.exec(time)
+  if (!m) return null
+  const d = fromDateKey(key)
+  d.setHours(Number(m[1]), Number(m[2]))
+  return d.getTime()
+}
+
 /** "28.12." */
 export function formatDayMonth(key: DateKey): string {
   const d = fromDateKey(key)

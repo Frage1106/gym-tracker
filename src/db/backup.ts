@@ -52,10 +52,12 @@ const SHAPE: { [K in keyof Backup['data']]: Record<keyof Backup['data'][K][numbe
   },
   sessions: {
     id, date: isDateKey, planDayId: id, planName: text, start: numOrNull, end: numOrNull, durationSec: numOrNull, note: text,
+    bodyweight: (v) => v === undefined || numOrNull(v),
   },
   setEntries: {
     id, sessionId: id, exerciseId: id, exerciseName: text, muscleGroup: text, setNumber: num,
     type: (v) => v === 'warmup' || v === 'work', weight, reps: num, createdAt: num,
+    note: (v) => v === undefined || text(v),
   },
 }
 

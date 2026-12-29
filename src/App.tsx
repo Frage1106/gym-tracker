@@ -10,6 +10,7 @@ import { PlanDayPage } from './pages/PlanDayPage'
 import { PlanPage } from './pages/PlanPage'
 import { SessionPage } from './pages/SessionPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { SummaryPage } from './pages/SummaryPage'
 import { TodayPage } from './pages/TodayPage'
 import { WidgetPage } from './pages/WidgetPage'
 import { WorkoutPage } from './pages/WorkoutPage'
@@ -19,8 +20,8 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [pathname])
-  // Beim Training sitzt unten der Timer statt der Navigation.
-  const inWorkout = pathname.startsWith('/training/')
+  // Training und Zusammenfassung nutzen den ganzen Bildschirm und haben oben ihren eigenen Rückweg.
+  const fullScreen = pathname.startsWith('/training/') || pathname.endsWith('/fertig')
 
   return (
     <>
@@ -32,13 +33,14 @@ export function App() {
         <Route path="/verlauf" element={<HistoryPage />} />
         <Route path="/uebung/:id" element={<ExercisePage />} />
         <Route path="/einheit/:id" element={<SessionPage />} />
+        <Route path="/einheit/:id/fertig" element={<SummaryPage />} />
         <Route path="/training/:date/:planDayId" element={<WorkoutPage />} />
         <Route path="/einstellungen" element={<SettingsPage />} />
         <Route path="/import" element={<ImportPage />} />
         <Route path="/widget" element={<WidgetPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      {!inWorkout && <BottomDock />}
+      {!fullScreen && <BottomDock />}
       <Toast />
     </>
   )

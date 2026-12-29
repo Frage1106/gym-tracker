@@ -26,8 +26,8 @@ Ein Nutzer, Bedienung fast nur am Handy, während des Trainings.
 - Exercise: Name, Muskelgruppe
 - PlanDay: Name, Wochentag, Reihenfolge
 - PlanExercise: PlanDay, Exercise, Aufwärmsätze, Arbeitssätze, Pause
-- Session: Datum, PlanDay, Start, Ende, Notiz
-- SetEntry: Session, Exercise, Satznummer, Gewicht in kg, Wdh.
+- Session: Datum, PlanDay, Start, Ende, Körpergewicht, Notiz
+- SetEntry: Session, Exercise, Satznummer, Gewicht in kg, Wdh., Notiz
 
 ## Regeln
 - Jeden Satz sofort speichern. Reload oder App-Wechsel darf nichts löschen.

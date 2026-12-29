@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  addPlanExercise, assignWeekday, createExercise, createPlanDay, DEFAULT_TARGET, deletePlanDay, deleteSession, deleteSet,
+  addPlanExercise, assignWeekday, createExercise, createPlanDay, DEFAULT_TARGET, deletePlanDay, deleteSession,
   endTraining, findRunning, findSession, logSet, movePlanDay, movePlanExercise, plannedExercises, planDaysSorted,
-  previousSets, renamePlanDay, setDuration, startTraining, togglePlanDayFavorite, updateExercise, updateSet,
+  previousSets, renamePlanDay, startTraining, togglePlanDayFavorite, updateExercise, updateSet, unlogSet, removeRow,
+  updateSession, resumeTraining, setTimes,
 } from './actions'
 import { createBackup, importBackup, parseBackup } from './backup'
 import Dexie from 'dexie'
@@ -97,6 +98,23 @@ describe('Timer', () => {
     expect((await db.sessions.get(s.id))!.durationSec).toBe(60)
     await expect(startTraining(TUE, push)).rejects.toThrow('schon beendet')
   })
+  it('zu früh beendet: läuft ab dem alten Start weiter, aber nicht neben einem anderen', async () => {
+    const { push, pull } = await setup()
+    await startTraining(TUE, push, 1000)
+    const { id } = (await findRunning())!
+    await endTraining(id, 61_000)
+    await resumeTraining(id)
+    expect(await findRunning()).toMatchObject({ id, start: 1000, end: null, durationSec: null })
+    await endTraining(id, 121_000)
+    expect(await db.sessions.get(id)).toMatchObject({ durationSec: 120 })
+    await startTraining(TUE, pull)
+    await expect(resumeTraining(id)).rejects.toThrow('„Pull“ läuft noch')
+  })
+  it('Uhrzeiten von Hand bestimmen die Dauer', async () => {
+    const { push } = await setup()
+    await setTimes({ date: MON, planDayId: push }, 0, 3_600_000)
+    expect(await findSession(MON, push)).toMatchObject({ start: 0, end: 3_600_000, durationSec: 3600 })
+  })
   it('es läuft immer nur ein Training', async () => {
     const { push, pull } = await setup()
     await startTraining(TUE, push)
@@ -129,20 +147,56 @@ describe('Sätze', () => {
     expect(await db.sessions.count()).toBe(1)
     expect((await db.setEntries.toArray()).map((s) => s.setNumber).sort()).toEqual([1, 2])
   })
-  it('Löschen schließt die Lücke und räumt eine leere Einheit weg', async () => {
+  it('Abhaken an einem Platz: ohne Haken bleibt der Platz frei, beim Entfernen rückt der Rest auf', async () => {
     const { push, bench } = await setup()
-    const a = await logSet(work(TUE, push, bench), 1)
-    const b = await logSet(work(TUE, push, bench), 2)
-    await deleteSet(a)
-    expect(await db.setEntries.get(b)).toMatchObject({ setNumber: 1 })
-    await deleteSet(b)
+    const at = (position: number, weight = 80) => logSet({ ...work(TUE, push, bench, weight), position }, position)
+    const numbers = async () => (await db.setEntries.toArray()).sort((a, b) => a.setNumber - b.setNumber).map((s) => [s.setNumber, s.weight])
+    await at(3, 90)
+    const first = await at(1, 70)
+    expect(await numbers()).toEqual([[1, 70], [3, 90]])
+    expect(await at(1, 72.5)).toBe(first) // Doppeltipp
+    expect(await numbers()).toEqual([[1, 72.5], [3, 90]])
+    await unlogSet(first)
+    expect(await numbers()).toEqual([[3, 90]])
+    const session = (await findSession(TUE, push))!
+    await removeRow(session.id, bench, 1)
+    expect(await numbers()).toEqual([[2, 90]])
+    await logSet(work(TUE, push, bench, 95), 9)
+    expect(await numbers()).toEqual([[2, 90], [3, 95]])
+    await removeRow(session.id, bench, 2)
+    await removeRow(session.id, bench, 2)
     expect(await db.sessions.count()).toBe(0)
   })
-  it('eine Einheit mit laufendem Timer bleibt auch ohne Sätze', async () => {
-    const { push, bench } = await setup()
+  it('eine Einheit mit laufendem Timer, Notiz oder Körpergewicht bleibt auch ohne Sätze', async () => {
+    const { push, pull, bench } = await setup()
     await startTraining(TUE, push)
-    await deleteSet(await logSet(work(TUE, push, bench)))
+    await unlogSet(await logSet(work(TUE, push, bench)))
     expect(await findRunning()).toBeDefined()
+    const id = await logSet(work(MON, pull, bench))
+    await updateSession({ date: MON, planDayId: pull }, { bodyweight: 81.5 })
+    await unlogSet(id)
+    expect(await findSession(MON, pull)).toMatchObject({ bodyweight: 81.5 })
+  })
+  it('Notizen zu Satz und Einheit überstehen das Backup', async () => {
+    const { push, bench } = await setup()
+    await logSet({ ...work(TUE, push, bench), note: 'Griff eng' })
+    await updateSession({ date: TUE, planDayId: push }, { note: 'müde', bodyweight: 80 })
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.setEntries.clear()
+    await db.sessions.clear()
+    await importBackup(backup)
+    expect(await db.setEntries.toArray()).toMatchObject([{ note: 'Griff eng' }])
+    expect(await findSession(TUE, push)).toMatchObject({ note: 'müde', bodyweight: 80 })
+  })
+  it('mit sessionId wird genau diese Einheit geändert, auch ohne Trainingsplan', async () => {
+    const { bench } = await setup()
+    const base = { date: MON, planDayId: 'import-alt', planName: 'Alt', start: null, end: null, durationSec: 60, note: '' }
+    await db.sessions.bulkAdd([{ ...base, id: 'a' }, { ...base, id: 'b' }])
+    await logSet({ date: MON, planDayId: 'import-alt', sessionId: 'b', exerciseId: bench, type: 'work', weight: 50, reps: 5 })
+    await updateSession({ date: MON, planDayId: 'import-alt', sessionId: 'b' }, { note: 'x' })
+    expect((await db.setEntries.toArray()).map((s) => s.sessionId)).toEqual(['b'])
+    expect(await db.sessions.get('a')).toMatchObject({ note: '' })
+    await expect(updateSession({ date: MON, planDayId: 'import-alt', sessionId: 'weg' }, { note: 'x' })).rejects.toThrow('gibt es nicht mehr')
   })
   it('Ändern und Einheit löschen', async () => {
     const { push, bench } = await setup()
@@ -172,7 +226,7 @@ describe('Alte Einheiten bleiben unverändert', () => {
   it('bei Umbenennen und Löschen im Plan', async () => {
     const { push, bench } = await setup()
     await logSet(work(MON, push, bench))
-    await setDuration(MON, push, 65)
+    await updateSession({ date: MON, planDayId: push }, { durationSec: 3900 })
     await renamePlanDay(push, 'Oberkörper')
     await updateExercise(bench, { name: 'Bankdrücken KH', muscleGroup: 'Schultern' })
     await deletePlanDay(push)

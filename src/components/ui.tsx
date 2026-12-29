@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, type LinkProps } from 'react-router-dom'
 import { useBack } from './hooks'
 
 const VARIANTS = {
@@ -30,6 +30,11 @@ export function Button({
 /** Sieht aus wie ein Knopf, öffnet aber eine Adresse oder eine andere App. */
 export function ButtonLink(props: AnchorHTMLAttributes<HTMLAnchorElement>) {
   return <a className={buttonClass('secondary', 'w-full')} {...props} />
+}
+
+/** Sieht aus wie ein Knopf, führt zu einer Seite der App. */
+export function ButtonRouterLink({ className = '', ...props }: LinkProps & { className?: string }) {
+  return <Link className={buttonClass('secondary', className)} {...props} />
 }
 
 /** Löschen in zwei Schritten: der erste Tipp fragt nach, der zweite löscht. */
