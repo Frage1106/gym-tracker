@@ -15,17 +15,24 @@ import { repRange } from './TodayPage'
 
 export function PlanDayPage() {
   const { id = '' } = useParams()
-  const data = useLiveQuery(async () => ({ plan: (await db.planDays.get(id)) ?? null, items: await plannedExercises(id) }), [id])
+  const data = useLiveQuery(async () => {
+    const planDays = await db.planDays.toArray()
+    return { plan: planDays.find((p) => p.id === id) ?? null, others: planDays.filter((p) => p.id !== id), items: await plannedExercises(id) }
+  }, [id])
   if (!data) return <Page>{null}</Page>
   if (!data.plan) return <Page><BackHeader title="Trainingsplan nicht gefunden" fallback="/plan" /></Page>
-  return <Editor key={id} plan={data.plan} items={data.items} />
+  return <Editor key={id} plan={data.plan} others={data.others} items={data.items} />
 }
 
-function Editor({ plan, items }: { plan: PlanDay; items: PlannedExercise[] }) {
+function Editor({ plan, others, items }: { plan: PlanDay; others: PlanDay[]; items: PlannedExercise[] }) {
   const back = useBack('/plan')
   const [name, setName] = useState(plan.name)
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const taken = WEEKDAYS_SHORT.flatMap((short, i) => {
+    const other = others.find((p) => p.weekdays.includes(i + 1))
+    return other ? [`${short} (${other.name})`] : []
+  })
 
   return (
     <Page>
@@ -64,6 +71,7 @@ function Editor({ plan, items }: { plan: PlanDay; items: PlannedExercise[] }) {
             )
           })}
         </div>
+        {taken.length > 0 && <p className="mt-2 text-muted">Schon vergeben: {taken.join(', ')}. Wählst du so einen Tag, gehört er zu diesem Plan.</p>}
       </fieldset>
 
       <SectionTitle>Übungen</SectionTitle>

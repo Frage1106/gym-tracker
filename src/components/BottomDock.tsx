@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, ChartLine, ChevronRight, ClipboardList, Dumbbell } from 'lucide-react'
+import { CalendarDays, ChartLine, ChevronRight, ClipboardList, Dumbbell, Settings } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { findRunning } from '../db/actions'
 import { formatClock } from '../logic/format'
@@ -7,9 +7,10 @@ import { useElapsed, useToday } from './hooks'
 
 const TABS = [
   { to: '/', label: 'Heute', Icon: Dumbbell },
-  { to: '/woche', label: 'Woche', Icon: CalendarDays },
+  { to: '/kalender', label: 'Kalender', Icon: CalendarDays },
   { to: '/plan', label: 'Plan', Icon: ClipboardList },
   { to: '/verlauf', label: 'Verlauf', Icon: ChartLine },
+  { to: '/einstellungen', label: 'Einstellungen', Icon: Settings },
 ]
 
 export function BottomDock() {
@@ -36,7 +37,7 @@ export function BottomDock() {
             <NavLink
               key={to}
               to={to}
-              className="press flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl text-sm font-semibold text-muted aria-[current=page]:text-yellow"
+              className="press flex min-h-14 min-w-12 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-[0.8125rem] font-semibold [font-stretch:88%] text-muted aria-[current=page]:text-accent"
             >
               <Icon aria-hidden size={24} />
               {label}

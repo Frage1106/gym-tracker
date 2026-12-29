@@ -36,6 +36,8 @@ describe('Datum', () => {
   it('gestern und heute', () => {
     expect(formatRelative('2026-12-28', '2026-12-29')).toBe('Gestern')
     expect(formatRelative('2026-12-27', '2026-12-29')).toBe('Sonntag, 27. Dezember')
+    expect(formatRelative('2025-11-03', '2026-12-29')).toBe('Montag, 3. November 2025')
+    expect(formatRelative('2026-12-31', '2027-01-01')).toBe('Gestern')
   })
 })
 

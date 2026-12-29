@@ -1,11 +1,12 @@
-import { ChevronLeft, Minus, Plus, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
+import { Link } from 'react-router-dom'
 import { useBack } from './hooks'
 
 const VARIANTS = {
   primary: 'bg-yellow text-ink',
   secondary: 'bg-raised text-chalk',
-  danger: 'bg-red text-chalk',
+  danger: 'bg-red text-on-red',
   quiet: 'text-chalk underline decoration-line decoration-2 underline-offset-4',
 }
 
@@ -43,7 +44,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: strin
     <button
       type="button"
       onClick={() => (armed ? onConfirm() : setArmed(true))}
-      className={`press min-h-13 w-full rounded-xl px-5 text-[1.0625rem] font-bold ${armed ? 'bg-red text-chalk' : 'text-red-text'}`}
+      className={`press min-h-13 w-full rounded-xl px-5 text-[1.0625rem] font-bold ${armed ? 'bg-red text-on-red' : 'text-red-text'}`}
     >
       {armed ? confirmLabel : label}
     </button>
@@ -85,6 +86,40 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 /** Zusammengehörige Zeilen auf einer Fläche. */
 export function List({ children }: { children: ReactNode }) {
   return <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-mat">{children}</ul>
+}
+
+/** Zeile mit Schalter, die ganze Zeile ist antippbar. */
+export function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="press group flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg leading-snug font-bold">{label}</span>
+        <span className="block text-muted">{hint}</span>
+      </span>
+      <span aria-hidden className="relative h-8 w-14 shrink-0 rounded-full bg-muted transition-colors duration-150 group-aria-checked:bg-yellow">
+        <span className="absolute top-1 left-1 size-6 rounded-full bg-mat transition-transform duration-150 group-aria-checked:translate-x-6 group-aria-checked:bg-ink" />
+      </span>
+    </button>
+  )
+}
+
+/** Zeile, die zu einer Unterseite führt. */
+export function LinkRow({ to, label, hint }: { to: string; label: string; hint: string }) {
+  return (
+    <Link to={to} className="press flex min-h-16 items-center gap-3 px-4 py-2">
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg leading-snug font-bold">{label}</span>
+        <span className="block text-muted">{hint}</span>
+      </span>
+      <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
+    </Link>
+  )
 }
 
 export function Segmented<T extends string>({
@@ -143,7 +178,7 @@ export function NumberField({
         enterKeyHint="done"
         autoComplete="off"
         aria-invalid={invalid}
-        className="figures h-14 w-full min-w-0 rounded-xl border-2 border-line bg-floor text-center text-2xl font-bold outline-none min-[380px]:text-[1.75rem] focus:border-yellow aria-invalid:border-red-text"
+        className="figures h-14 w-full min-w-0 rounded-xl border-2 border-line bg-floor text-center text-2xl font-bold outline-none min-[380px]:text-[1.75rem] focus:border-accent aria-invalid:border-red-text"
       />
       <StepButton direction={1} label={`${label} erhöhen`} onStep={onStep} />
     </div>
@@ -166,7 +201,7 @@ export function TextField({ label, ...props }: { label: string } & React.InputHT
       <input
         type="text"
         autoComplete="off"
-        className="h-13 w-full rounded-xl border-2 border-line bg-floor px-4 text-[1.0625rem] outline-none placeholder:text-muted focus:border-yellow"
+        className="h-13 w-full rounded-xl border-2 border-line bg-floor px-4 text-[1.0625rem] outline-none placeholder:text-muted focus:border-accent"
         {...props}
       />
     </label>

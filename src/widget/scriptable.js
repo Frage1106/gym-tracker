@@ -1,5 +1,5 @@
 // Gym Tracker: Wochenplan-Widget für die App Scriptable.
-// Eingerichtet über Gym Tracker > Zahnrad > iPhone-Widget. Das Skript muss „Gym Tracker“ heißen,
+// Eingerichtet über Gym Tracker > Einstellungen > iPhone-Widget. Das Skript muss „Gym Tracker“ heißen,
 // sonst kann die App ihm geänderte Pläne nicht schicken.
 const PLAN = '__PLAN__'
 

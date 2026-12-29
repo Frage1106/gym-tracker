@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDayMonth, formatLong, fromDateKey, type DateKey } from '../logic/date'
+import { formatDate, fromDateKey, type DateKey } from '../logic/date'
 import { formatNumber } from '../logic/format'
 import { niceTicks } from '../logic/ticks'
 
@@ -40,7 +40,7 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
   return (
     <figure className="rounded-2xl bg-mat p-4">
       <figcaption>
-        <span className="block text-muted">Schwerster Arbeitssatz am {formatLong(current.date)}</span>
+        <span className="block text-muted">Schwerster Arbeitssatz am {formatDate(current.date)}</span>
         <span className="figures block text-[2rem] leading-tight font-bold">{formatNumber(current.weight)} kg × {current.reps}</span>
       </figcaption>
       {points.length > 1 && (
@@ -53,7 +53,7 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
           aria-valuemin={1}
           aria-valuemax={points.length}
           aria-valuenow={selected + 1}
-          aria-valuetext={`${formatLong(current.date)}: ${formatNumber(current.weight)} kg × ${current.reps}`}
+          aria-valuetext={`${formatDate(current.date)}: ${formatNumber(current.weight)} kg × ${current.reps}`}
           onPointerDown={select}
           onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons > 0) && select(e)}
           onKeyDown={(e) => {
@@ -73,13 +73,13 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
           <line x1={x(times[selected]!)} x2={x(times[selected]!)} y1={M.top} y2={H - M.bottom} stroke="var(--color-muted)" strokeWidth="1" />
           <polyline
             points={points.map((p, i) => `${x(times[i]!)},${y(p.weight)}`).join(' ')}
-            fill="none" stroke="var(--color-yellow)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+            fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
           />
           {points.map((p, i) => (i === selected || points.length <= 20) && (
-            <circle key={p.date + i} cx={x(times[i]!)} cy={y(p.weight)} r={i === selected ? 6 : 4} fill="var(--color-yellow)" stroke="var(--color-mat)" strokeWidth="2" />
+            <circle key={p.date + i} cx={x(times[i]!)} cy={y(p.weight)} r={i === selected ? 6 : 4} fill="var(--color-accent)" stroke="var(--color-mat)" strokeWidth="2" />
           ))}
-          <text x={M.left} y={H - 6} fontSize="12" fill="var(--color-muted)">{formatDayMonth(points[0]!.date)}</text>
-          {t1 !== t0 && <text x={W - M.right} y={H - 6} textAnchor="end" fontSize="12" fill="var(--color-muted)">{formatDayMonth(points.at(-1)!.date)}</text>}
+          <text x={M.left} y={H - 6} fontSize="12" fill="var(--color-muted)">{formatDate(points[0]!.date)}</text>
+          {t1 !== t0 && <text x={W - M.right} y={H - 6} textAnchor="end" fontSize="12" fill="var(--color-muted)">{formatDate(points.at(-1)!.date)}</text>}
         </svg>
       )}
     </figure>

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight, Settings } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useElapsed, useToday } from '../components/hooks'
 import { Plate, STATUS_TEXT } from '../components/Plate'
@@ -45,15 +45,7 @@ function Today({ today, planDays, week, session, plan, exercises, sets, last, la
   const { openDay, chooser } = useDayOpener(today, week, planDays)
   return (
     <Page>
-      <PageTitle
-        action={
-          <Link to="/daten" aria-label="Einstellungen" className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-xl text-muted">
-            <Settings aria-hidden size={24} />
-          </Link>
-        }
-      >
-        {formatLong(today)}
-      </PageTitle>
+      <PageTitle>{formatLong(today)}</PageTitle>
 
       <div className="mb-6 grid grid-cols-7">
         {weekDates(today).map((date, i) => {
@@ -129,7 +121,7 @@ function TodayCard({
           <h2 className="title text-[2.25rem] break-words">{session?.planName ?? plan!.name}</h2>
           <ChevronRight aria-hidden size={26} className="mt-2 shrink-0 text-muted" />
         </div>
-        {running && <p className="figures mt-2 text-[2.75rem] leading-none font-bold text-yellow">{formatClock(elapsed)}</p>}
+        {running && <p className="figures mt-2 text-[2.75rem] leading-none font-bold text-accent">{formatClock(elapsed)}</p>}
         <p className="mt-2 text-muted">
           {done
             ? `Fertig für heute${session.durationSec !== null ? `, ${formatDuration(session.durationSec)}` : ''}, ${plural(workSets, 'Arbeitssatz', 'Arbeitssätze')}`

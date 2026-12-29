@@ -133,7 +133,7 @@ function Note({ session }: { session: Session }) {
         onChange={(e) => setText(e.target.value)}
         rows={3}
         maxLength={2000}
-        className="w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-yellow"
+        className="w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-accent"
       />
     </label>
   )

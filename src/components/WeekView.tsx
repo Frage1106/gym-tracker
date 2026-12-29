@@ -1,17 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useState } from 'react'
-import { useToday } from '../components/hooks'
-import { Plate, STATUS_TEXT } from '../components/Plate'
-import { sessionSummary } from '../components/SessionList'
-import { List, Page, PageTitle, SectionTitle } from '../components/ui'
-import { useDayOpener } from '../components/useDayOpener'
+import { ChevronRight } from 'lucide-react'
 import { planDaysSorted } from '../db/actions'
 import { db } from '../db/schema'
 import { addDays, formatDayMonth, isoWeek, mondayOf, WEEKDAYS, weekDates, weekdayOf, type DateKey } from '../logic/date'
 import { formatDuration, plural } from '../logic/format'
 import { setsPerMuscle } from '../logic/sets'
 import { dayStatus, plannedFor } from '../logic/week'
+import { Plate, STATUS_TEXT } from './Plate'
+import { PeriodHeader } from './PeriodHeader'
+import { sessionSummary } from './SessionList'
+import { List, SectionTitle } from './ui'
+import { useDayOpener } from './useDayOpener'
 
 async function load(monday: DateKey) {
   const sessions = await db.sessions.where('date').between(monday, addDays(monday, 6), true, true).toArray()
@@ -19,10 +18,9 @@ async function load(monday: DateKey) {
   return { sessions, sets, planDays: await planDaysSorted() }
 }
 
-export function WeekPage() {
-  const today = useToday()
-  const [offset, setOffset] = useState(0)
-  const monday = addDays(mondayOf(today), offset * 7)
+export function WeekView({ today, date: shown, onDate }: { today: DateKey; date: DateKey; onDate: (date: DateKey) => void }) {
+  const monday = mondayOf(shown)
+  const isCurrent = monday === mondayOf(today)
   const data = useLiveQuery(() => load(monday), [monday])
   const { openDay, chooser } = useDayOpener(today, data?.sessions ?? [], data?.planDays ?? [])
   const dates = weekDates(monday)
@@ -32,16 +30,15 @@ export function WeekPage() {
   const most = Math.max(1, ...muscles.map((m) => m.count))
 
   return (
-    <Page>
-      <PageTitle>Woche</PageTitle>
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <WeekButton label="Vorherige Woche" onClick={() => setOffset(offset - 1)} Icon={ChevronLeft} />
-        <p className="text-center">
-          <span className="block text-lg font-bold">{formatDayMonth(dates[0]!)} bis {formatDayMonth(dates[6]!)}</span>
-          <span className="text-muted">{offset === 0 ? 'Diese Woche' : `Kalenderwoche ${isoWeek(monday)}`}</span>
-        </p>
-        <WeekButton label="Nächste Woche" onClick={() => setOffset(offset + 1)} Icon={ChevronRight} disabled={offset >= 0} />
-      </div>
+    <>
+      <PeriodHeader
+        title={`${formatDayMonth(dates[0]!)} bis ${formatDayMonth(dates[6]!)}`}
+        subtitle={isCurrent ? 'Diese Woche' : `Kalenderwoche ${isoWeek(monday)}, ${dates[3]!.slice(0, 4)}`}
+        previousLabel="Vorherige Woche"
+        onPrevious={() => onDate(addDays(monday, -7))}
+        nextLabel="Nächste Woche"
+        onNext={isCurrent ? null : () => onDate(addDays(monday, 7))}
+      />
 
       {data && (
         <>
@@ -50,11 +47,11 @@ export function WeekPage() {
               const status = dayStatus(date, today, data.sessions, data.planDays)
               const own = data.sessions.filter((s) => s.date === date)
               // Eine vergangene Woche zeigt nur, was wirklich gemacht wurde.
-              const plan = offset === 0 ? plannedFor(date, data.planDays) : null
+              const plan = isCurrent ? plannedFor(date, data.planDays) : null
               const names = own.length > 0 ? own.map((s) => s.planName).join(', ') : plan?.name
               return (
                 <li key={date}>
-                  <button type="button" onClick={() => openDay(date, offset === 0)} className="press flex min-h-17 w-full items-center gap-4 px-4 py-2.5 text-left">
+                  <button type="button" onClick={() => openDay(date, isCurrent)} className="press flex min-h-17 w-full items-center gap-4 px-4 py-2.5 text-left">
                     <Plate status={status} />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm ${date === today ? 'font-bold text-chalk' : 'text-muted'}`}>
@@ -64,7 +61,7 @@ export function WeekPage() {
                       <span className={`block ${names ? '' : 'text-muted'}`}>
                         {own.length > 0
                           ? own.map((s) => sessionSummary(s, data.sets.filter((x) => x.sessionId === s.id))).join(' und ')
-                          : offset === 0 ? capitalize(STATUS_TEXT[status]) : 'Kein Training'}
+                          : isCurrent ? capitalize(STATUS_TEXT[status]) : 'Kein Training'}
                       </span>
                     </span>
                     <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
@@ -97,16 +94,8 @@ export function WeekPage() {
         </>
       )}
       {chooser}
-    </Page>
+    </>
   )
 }
 
 const capitalize = (s: string) => s[0]!.toUpperCase() + s.slice(1)
-
-function WeekButton({ label, onClick, Icon, disabled }: { label: string; onClick: () => void; Icon: typeof ChevronLeft; disabled?: boolean }) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className="press grid size-13 place-items-center rounded-xl bg-mat disabled:opacity-35">
-      <Icon aria-hidden size={26} />
-    </button>
-  )
-}

@@ -14,7 +14,7 @@ import {
   type PreviousSets, type Target,
 } from '../db/actions'
 import { db, type Exercise, type Session, type SetEntry, type SetType } from '../db/schema'
-import { formatLong, formatRelative, formatShort, isDateKey, type DateKey } from '../logic/date'
+import { formatDate, formatLong, formatRelative, formatShort, isDateKey, type DateKey } from '../logic/date'
 import { formatClock, formatDuration, formatNumber, formatRest, plural, weightToInput } from '../logic/format'
 import { buildRows, groupByExercise, nextType, sortSets, suggest, workSetCount, type SetValues } from '../logic/sets'
 import { isRunning } from '../logic/week'
@@ -175,7 +175,7 @@ function ExerciseCard({
         <div className="px-4 pb-4">
           <div className="grid grid-cols-[7.5rem_1fr_1fr] gap-x-1.5 border-b border-line pb-1.5 text-sm text-muted">
             <span>Satz</span>
-            <span>{previous ? formatShort(previous.date) : 'Letztes Mal'}</span>
+            <span>{!previous ? 'Letztes Mal' : previous.date.slice(0, 4) === date.slice(0, 4) ? formatShort(previous.date) : formatDate(previous.date)}</span>
             <span>{readOnly ? '' : 'Jetzt'}</span>
           </div>
           <ul>
@@ -191,7 +191,7 @@ function ExerciseCard({
                   </span>
                   <span className="figures text-muted">{row.previous ? setText(row.previous) : '–'}</span>
                   <span className="figures font-bold">
-                    {row.logged ? setText(row.logged) : current && <span className="text-yellow">dran</span>}
+                    {row.logged ? setText(row.logged) : current && <span className="text-accent">dran</span>}
                   </span>
                 </>
               )
@@ -290,7 +290,7 @@ function TimerDock({
       <div className="pb-safe mx-auto flex max-w-[30rem] items-center gap-4 px-4 pt-2.5">
         <div className="min-w-24" role="timer" aria-live="off">
           <span className="block text-sm text-muted">{label}</span>
-          <span className={`figures block leading-none font-bold whitespace-nowrap ${finished || date !== today ? 'text-xl' : 'text-[2rem]'} ${running ? 'text-yellow' : ''}`}>{time}</span>
+          <span className={`figures block leading-none font-bold whitespace-nowrap ${finished || date !== today ? 'text-xl' : 'text-[2rem]'} ${running ? 'text-accent' : ''}`}>{time}</span>
         </div>
         {button}
       </div>

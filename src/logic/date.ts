@@ -3,7 +3,7 @@ export type DateKey = string
 
 export const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] as const
 export const WEEKDAYS_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const
-const MONTHS = [
+export const MONTHS = [
   'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
   'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
 ] as const
@@ -69,15 +69,20 @@ export function formatDayMonth(key: DateKey): string {
   return `${d.getDate()}.${d.getMonth() + 1}.`
 }
 
+/** "28.12.2026" */
+export function formatDate(key: DateKey): string {
+  return `${formatDayMonth(key)}${key.slice(0, 4)}`
+}
+
 /** "Dezember 2026" */
 export function formatMonth(key: DateKey): string {
   const d = fromDateKey(key)
   return `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 }
 
-/** "Heute", "Gestern", sonst der ausgeschriebene Tag. */
+/** "Heute", "Gestern", sonst der ausgeschriebene Tag, in anderen Jahren mit Jahreszahl. */
 export function formatRelative(key: DateKey, today: DateKey): string {
   if (key === today) return 'Heute'
   if (key === addDays(today, -1)) return 'Gestern'
-  return formatLong(key)
+  return key.slice(0, 4) === today.slice(0, 4) ? formatLong(key) : `${formatLong(key)} ${key.slice(0, 4)}`
 }

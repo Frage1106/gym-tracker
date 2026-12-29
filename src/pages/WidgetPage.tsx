@@ -20,7 +20,7 @@ export function WidgetPage() {
 
   return (
     <Page>
-      <BackHeader title="iPhone-Widget" fallback="/daten" />
+      <BackHeader title="iPhone-Widget" fallback="/einstellungen" />
       <p>
         Das Widget zeigt deinen Wochenplan auf dem Homescreen, der heutige Tag ist markiert. Zum Trainieren öffnest du Gym Tracker über das Symbol daneben, denn ein Tipp aufs Widget öffnet Scriptable.
       </p>

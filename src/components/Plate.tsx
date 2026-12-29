@@ -12,7 +12,7 @@ export const STATUS_TEXT: Record<DayStatus, string> = {
 /** Hantelscheibe als Tagessymbol: voll = erledigt, Ring = geplant, Punkt = frei. */
 export function Plate({ status, size = 40 }: { status: DayStatus; size?: number }) {
   const filled = status === 'done' || status === 'running'
-  const color = { done: 'text-green', running: 'text-yellow', started: 'text-yellow', planned: 'text-yellow', missed: 'text-muted', rest: 'text-line' }[status]
+  const color = { done: 'text-green', running: 'text-accent', started: 'text-accent', planned: 'text-accent', missed: 'text-muted', rest: 'text-line' }[status]
   return (
     <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden className={`shrink-0 ${color}`}>
       {status === 'rest' && <circle cx="20" cy="20" r="4" fill="currentColor" />}

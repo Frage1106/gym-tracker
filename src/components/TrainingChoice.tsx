@@ -1,4 +1,4 @@
-import { Check, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPlanDay } from '../db/actions'
@@ -6,38 +6,27 @@ import type { PlanDay } from '../db/schema'
 import { attempt } from './Toast'
 import { Button, TextField } from './ui'
 
-/** Auswahl aus den angelegten Trainings, auf Wunsch mit Ruhetag. */
-export function TrainingChoice({
-  planDays, selected, restOption = false, weekday = null, onChoose,
-}: {
-  planDays: PlanDay[]
-  selected?: string | null
-  restOption?: boolean
-  /** Ein hier neu angelegtes Training kommt gleich auf diesen Wochentag */
-  weekday?: number | null
-  onChoose: (id: string) => void
-}) {
-  const options = [...planDays.map((p) => ({ id: p.id, name: p.name })), ...(restOption ? [{ id: '', name: 'Ruhetag' }] : [])]
+/** Auswahl aus den angelegten Trainings. */
+export function TrainingChoice({ planDays, onChoose }: { planDays: PlanDay[]; onChoose: (id: string) => void }) {
   return (
     <div className="space-y-2">
-      {options.map((o) => (
+      {planDays.map((p) => (
         <button
-          key={o.id}
+          key={p.id}
           type="button"
-          onClick={() => onChoose(o.id)}
-          className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-raised px-4 text-left text-[1.0625rem] font-semibold"
+          onClick={() => onChoose(p.id)}
+          className="press min-h-14 w-full rounded-xl bg-raised px-4 text-left text-[1.0625rem] font-semibold break-words"
         >
-          <span className="min-w-0 break-words">{o.name}</span>
-          {selected !== undefined && (selected ?? '') === o.id && <Check aria-label="ausgewählt" size={22} className="shrink-0 text-yellow" />}
+          {p.name}
         </button>
       ))}
-      <NewTraining weekday={weekday} />
+      <NewTraining />
     </div>
   )
 }
 
 /** Neuen Trainingsplan benennen, danach geht es direkt zu den Übungen. */
-export function NewTraining({ weekday = null, startOpen = false }: { weekday?: number | null; startOpen?: boolean }) {
+export function NewTraining({ startOpen = false }: { startOpen?: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(startOpen)
   const [name, setName] = useState('')
@@ -54,7 +43,7 @@ export function NewTraining({ weekday = null, startOpen = false }: { weekday?: n
       onSubmit={async (e) => {
         e.preventDefault()
         if (!name.trim()) return
-        await attempt(async () => navigate(`/plan/${await createPlanDay(name, weekday)}`))
+        await attempt(async () => navigate(`/plan/${await createPlanDay(name)}`))
       }}
     >
       <TextField label="Name des Trainingsplans" value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Oberkörper" maxLength={40} autoFocus={!startOpen} enterKeyHint="done" />
