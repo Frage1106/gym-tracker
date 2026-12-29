@@ -51,7 +51,7 @@ export function ImportPage() {
       </div>
       <ul className="mt-4 list-disc space-y-1.5 pl-5">
         <li>„3x12“ bei Wdh. zählt als drei Sätze. Ohne Gewicht bleibt das Feld leer.</li>
-        <li>Wenn du magst, ergänz die Spalten Satzart (Aufwärmsatz oder Arbeitssatz), Dauer in Minuten und Muskelgruppe.</li>
+        <li>Wenn du magst, ergänz die Spalten Satzart (Aufwärmsatz oder Arbeitssatz), Dauer in Minuten, Muskelgruppe und Notiz.</li>
       </ul>
 
       <SectionTitle>Datei</SectionTitle>

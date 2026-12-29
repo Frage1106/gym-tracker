@@ -4,7 +4,7 @@ import type { DateKey } from '../logic/date'
 export type SetType = 'warmup' | 'work'
 
 export const MUSCLE_GROUPS = [
-  'Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Quadrizeps', 'Beinbeuger', 'Gesäß', 'Waden', 'Bauch',
+  'Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Quadrizeps', 'Beinbeuger', 'Adduktor', 'Gesäß', 'Waden', 'Bauch',
 ] as const
 
 export interface Exercise {

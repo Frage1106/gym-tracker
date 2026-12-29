@@ -35,6 +35,8 @@ type Check = (v: unknown) => boolean
 const text: Check = (v) => typeof v === 'string'
 const id: Check = (v) => typeof v === 'string' && v.length > 0
 const num: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
+/** Minusgewicht heißt Unterstützung. */
+const weight: Check = (v) => typeof v === 'number' && Number.isFinite(v)
 const numOrNull: Check = (v) => v === null || num(v)
 
 const SHAPE: { [K in keyof Backup['data']]: Record<keyof Backup['data'][K][number], Check> } = {
@@ -49,7 +51,7 @@ const SHAPE: { [K in keyof Backup['data']]: Record<keyof Backup['data'][K][numbe
   },
   setEntries: {
     id, sessionId: id, exerciseId: id, exerciseName: text, muscleGroup: text, setNumber: num,
-    type: (v) => v === 'warmup' || v === 'work', weight: num, reps: num, createdAt: num,
+    type: (v) => v === 'warmup' || v === 'work', weight, reps: num, createdAt: num,
   },
 }
 

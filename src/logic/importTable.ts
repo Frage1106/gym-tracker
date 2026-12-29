@@ -14,6 +14,7 @@ export interface ImportSession {
   date: DateKey
   training: string
   durationSec: number | null
+  note: string
   sets: ImportSet[]
 }
 
@@ -25,21 +26,23 @@ export interface ImportTable {
   missing: { columns: string[]; found: string[] } | null
 }
 
-type Column = 'date' | 'training' | 'exercise' | 'type' | 'weight' | 'reps' | 'sets' | 'duration' | 'muscle' | 'unit'
+type Column = 'date' | 'training' | 'exercise' | 'type' | 'weight' | 'reps' | 'sets' | 'duration' | 'end' | 'muscle' | 'unit' | 'note'
 
 /** Überschriften in Kleinbuchstaben und ohne Sonderzeichen. Englische Namen kommen aus Exporten anderer Apps. */
 const HEADERS: Record<Column, string[]> = {
-  date: ['datum', 'trainingsdatum', 'date', 'tag', 'starttime'],
+  date: ['datum', 'trainingsdatum', 'date', 'tag', 'starttime', 'workoutstart'],
   exercise: ['übung', 'uebung', 'exercise', 'exercisename', 'exercisetitle'],
   type: ['satzart', 'art', 'typ', 'settype', 'setorder'],
   weight: ['gewicht', 'gewichtkg', 'gewichtinkg', 'kg', 'weight', 'weightkg'],
   reps: ['wdh', 'wdhs', 'wiederholungen', 'wiederholung', 'reps'],
   sets: ['sätze', 'saetze', 'anzahlsätze', 'sets'],
   duration: ['dauer', 'trainingsdauer', 'dauermin', 'dauerinminuten', 'minuten', 'duration'],
-  muscle: ['muskelgruppe', 'muskel', 'musclegroup'],
+  end: ['ende', 'endtime', 'workoutend'],
+  muscle: ['muskelgruppe', 'muskel', 'musclegroup', 'category'],
   unit: ['weightunit', 'gewichtseinheit'],
+  note: ['notiz', 'notizen', 'bemerkung', 'notes'],
   // Zuletzt, damit „Trainingsdauer“ oder „Training Datum“ nicht als Name des Trainings gilt.
-  training: ['training', 'einheit', 'trainingsplan', 'trainingstag', 'plan', 'workout', 'workoutname', 'title'],
+  training: ['training', 'einheit', 'trainingsplan', 'trainingstag', 'plan', 'workout', 'workoutname', 'title', 'name'],
 }
 /** Spalten der Vorlage. Gilt auch für eingefügte Zeilen ohne Überschrift. */
 export const TEMPLATE: { column: Column; label: string }[] = [
@@ -110,12 +113,12 @@ export function parseDate(text: string): DateKey | null {
   return month < 0 ? null : key(named[3]!, month + 1, named[1]!)
 }
 
-/** Leer = ohne Zusatzgewicht. Sonst 0 bis 999,99 kg, null bei ungültigem Wert. */
+/** Leer = ohne Zusatzgewicht, Minus = Unterstützung. Sonst bis 999,99 kg, null bei ungültigem Wert. */
 function parseKg(text: string): number | null {
-  const t = text.replace(/kg$/i, '').trim().replace(',', '.')
+  const t = text.replace(/kg$/i, '').trim().replace(',', '.').replace('−', '-')
   if (t === '') return 0
-  if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null
-  return Math.round(Number(t) * 100) / 100
+  if (!/^-?\d{1,3}(\.\d+)?$/.test(t)) return null
+  return Math.round(Number(t) * 100) / 100 || 0
 }
 
 /** "64", "64 Min", "1:04", "1 Std 4 Min", "1h 4m" in Sekunden. Ab zehn vor dem Doppelpunkt sind es Minuten: "45:30". */
@@ -126,6 +129,19 @@ export function parseDuration(text: string): number | null {
   const parts = /^(?:(\d{1,2})\s*(?:h|std)[a-z.]*)?\s*(?:(\d{1,3})\s*(?:m[a-z.]*)?)?$/.exec(t)
   if (!parts || (!parts[1] && !parts[2])) return null
   return (Number(parts[1] ?? 0) * 60 + Number(parts[2] ?? 0)) * 60
+}
+
+/** Dauer aus Beginn und Ende wie "2026-12-09 19:39". Ohne Uhrzeit oder bei 0 Minuten null. */
+function durationBetween(start: string, end: string): number | null {
+  const minutes = (text: string) => {
+    const date = parseDate(text)
+    const time = /(\d{1,2}):(\d{2})/.exec(text)
+    return date && time ? Date.parse(`${date}T00:00Z`) / 60_000 + Number(time[1]) * 60 + Number(time[2]) : null
+  }
+  const from = minutes(start)
+  const to = minutes(end)
+  if (from === null || to === null) return null
+  return to > from && to - from < 24 * 60 ? (to - from) * 60 : null
 }
 
 const isWarmup = (text: string) => /^(w|a|aw|(warm|aufw).*)$/i.test(text.trim())
@@ -222,8 +238,9 @@ export function parseImport(text: string, today: DateKey): ImportTable {
 
     const key = `${date}|${training.toLowerCase()}`
     let session = sessions.get(key)
-    if (!session) sessions.set(key, (session = { date, training, durationSec: null, sets: [] }))
-    session.durationSec ??= parseDuration(cell('duration'))
+    if (!session) sessions.set(key, (session = { date, training, durationSec: null, note: '', sets: [] }))
+    session.durationSec ??= parseDuration(cell('duration')) ?? durationBetween(dateText, cell('end'))
+    if (cell('note') && !session.note.split('\n').includes(cell('note'))) session.note += `${session.note && '\n'}${cell('note')}`
     const set: ImportSet = {
       exercise, muscleGroup: cell('muscle') || null, type: isWarmup(cell('type')) ? 'warmup' : 'work', weight, reps,
     }

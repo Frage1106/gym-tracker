@@ -34,11 +34,11 @@ export function weightToInput(n: number | null): string {
   return n === null ? '' : String(n).replace('.', ',')
 }
 
-/** Komma und Punkt erlaubt, höchstens zwei Nachkommastellen, 0 bis 999,99 kg. Sonst null. */
+/** Komma und Punkt erlaubt, höchstens zwei Nachkommastellen, bis 999,99 kg. Minus heißt Unterstützung, etwa bei Klimmzügen. Sonst null. */
 export function parseWeight(text: string): number | null {
-  const t = text.trim().replace(',', '.')
-  if (!/^(\d{1,3}(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return null
-  return Number(t)
+  const t = text.trim().replace(',', '.').replace('−', '-')
+  if (!/^-?(\d{1,3}(\.\d{0,2})?|\.\d{1,2})$/.test(t)) return null
+  return Number(t) || 0
 }
 
 /** Ganze Zahl von min bis max. Sonst null. */

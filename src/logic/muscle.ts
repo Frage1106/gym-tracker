@@ -2,6 +2,7 @@
 const PATTERNS: [group: string, pattern: RegExp][] = [
   ['Trizeps', /trizeps|tricep|skull|french|pushdown|\bdips?\b/i],
   ['Beinbeuger', /beinbeug|bein-?curl|leg curl|hamstring|rumän|romanian|\brdl\b|nordic/i],
+  ['Adduktor', /addu[kc]t/i],
   ['Waden', /waden|calf|calves/i],
   ['Gesäß', /hip ?thrust|glute|gesäß|abdu[kc]t|kickback|beckenheb/i],
   ['Bizeps', /bizeps|bicep|curl/i],

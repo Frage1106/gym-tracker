@@ -85,11 +85,22 @@ describe('Alte Einheiten', () => {
     expect(parseImport('Training;Übung;Gewicht;Wdh.\nPush;Dips;10;8', TODAY).missing).toEqual({ columns: ['Datum'], found: ['Training', 'Übung', 'Gewicht', 'Wdh.'] })
     expect(parseImport('Wann;Übung;Gewicht;Wdh.\n3.11.;Dips;10;8', TODAY).problems).toEqual([{ line: 2, reason: 'Bei „3.11.“ fehlt das Jahr.' }])
   })
+  it('liest den Export der früheren App mit Beginn, Ende, Kategorie und Minusgewicht', () => {
+    const { sessions, problems } = parseImport([
+      'Workout Start;Workout End;Exercise;Weight;Reps;Notes;Kcal;Distance;Duration;Category;Name;Bodyweight;Set type',
+      '2025-11-03 23:30;2025-11-04 00:34;"Unterstützte Dips";-17.5;6;"Ober";;;;"Trizeps";"Torso A";;"normal"',
+      '2025-11-03 23:30;2025-11-04 00:34;"Unterstützte Dips";-20;5;"Ober";;;;"Trizeps";"Torso A";;"warmup"',
+      '2025-11-05 19:39;2025-11-05 19:39;"Fly";10;8;"";;;;"Brust";"Torso B";;"normal"',
+    ].join('\r\n'), TODAY)
+    expect(problems).toEqual([])
+    expect(sessions.map((s) => [s.date, s.training, s.durationSec, s.note])).toEqual([['2025-11-03', 'Torso A', 64 * 60, 'Ober'], ['2025-11-05', 'Torso B', null, '']])
+    expect(sessions[0]!.sets.map((s) => [s.weight, s.type, s.muscleGroup])).toEqual([[-17.5, 'work', 'Trizeps'], [-20, 'warmup', 'Trizeps']])
+  })
   it('schlägt Muskelgruppen vor', () => {
     const cases: Record<string, string | null> = {
       'Schrägbankdrücken Kurzhantel': 'Brust', 'Butterfly Reverse': 'Schultern', 'Trizepsdrücken am Kabel': 'Trizeps', Beincurls: 'Beinbeuger',
       'Bizepscurls SZ-Stange': 'Bizeps', Kniebeugen: 'Quadrizeps', 'Rumänisches Kreuzheben': 'Beinbeuger', Kreuzheben: 'Rücken', Latzug: 'Rücken',
-      Seitheben: 'Schultern', Wadenheben: 'Waden', 'Hip Thrust': 'Gesäß', Beinheben: 'Bauch', 'Lateral Raise': 'Schultern', Zirkel: null,
+      Seitheben: 'Schultern', Wadenheben: 'Waden', 'Hip Thrust': 'Gesäß', Beinheben: 'Bauch', 'Lateral Raise': 'Schultern', 'Adduktoren (Maschine)': 'Adduktor', 'Abduktoren Maschine': 'Gesäß', Zirkel: null,
     }
     for (const [name, group] of Object.entries(cases)) expect(guessMuscle(name), name).toBe(group)
   })

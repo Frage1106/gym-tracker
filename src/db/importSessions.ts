@@ -61,7 +61,7 @@ export async function importSessions(all: ImportSession[], newExercises: ImportP
         start: null,
         end: null,
         durationSec: s.durationSec,
-        note: '',
+        note: s.note,
       })
       const noon = fromDateKey(s.date).getTime() + 12 * 3_600_000
       const counts = new Map<string, number>()

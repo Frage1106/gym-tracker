@@ -54,7 +54,7 @@ describe('Import alter Einheiten', () => {
     expect(await db.exercises.count()).toBe(0)
   })
   it('lässt sich sichern und neben normalen Einheiten nutzen', async () => {
-    await run(TABLE)
+    await run(`${TABLE}\n10.11.2025;Beine;Unterstützte Dips;-20;6;;Trizeps`)
     const push = await createPlanDay('Push')
     const bench = (await db.exercises.toArray()).find((e) => e.name === 'bankdrücken')!
     await logSet({ date: TODAY, planDayId: push, exerciseId: bench.id, type: 'work', weight: 85, reps: 5 })
