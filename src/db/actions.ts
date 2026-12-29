@@ -86,8 +86,8 @@ export async function updateExercise(id: string, changes: Pick<Exercise, 'name' 
   })
 }
 
-export type Target = Pick<PlanExercise, 'sets' | 'repMin' | 'repMax' | 'restSec'>
-export const DEFAULT_TARGET: Target = { sets: 3, repMin: 8, repMax: 12, restSec: 120 }
+export type Target = Pick<PlanExercise, 'warmupSets' | 'sets' | 'restSec'>
+export const DEFAULT_TARGET: Target = { warmupSets: 0, sets: 3, restSec: 120 }
 
 export async function addPlanExercise(planDayId: string, exerciseId: string, target: Target): Promise<void> {
   await db.transaction('rw', db.planExercises, async () => {

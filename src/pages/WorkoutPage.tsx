@@ -15,10 +15,9 @@ import {
 } from '../db/actions'
 import { db, type Exercise, type Session, type SetEntry, type SetType } from '../db/schema'
 import { formatDate, formatLong, formatRelative, formatShort, isDateKey, type DateKey } from '../logic/date'
-import { formatClock, formatDuration, formatNumber, formatRest, plural, weightToInput } from '../logic/format'
-import { buildRows, groupByExercise, nextType, sortSets, suggest, workSetCount, type SetValues } from '../logic/sets'
+import { formatClock, formatDuration, formatNumber, formatRest, formatSets, plural, weightToInput } from '../logic/format'
+import { buildRows, groupByExercise, nextType, sortSets, suggest, workSetCount, type PlannedSets, type SetValues } from '../logic/sets'
 import { isRunning } from '../logic/week'
-import { repRange } from './TodayPage'
 
 interface Item {
   exercise: Pick<Exercise, 'id' | 'name'>
@@ -45,8 +44,8 @@ async function load(date: DateKey, planDayId: string) {
   return { name: session?.planName ?? plan?.name ?? null, session: session ?? null, items, sets }
 }
 
-const plannedSets = (item: Item) => item.target?.sets ?? workSetCount(item.logged)
-const isComplete = (item: Item) => workSetCount(item.logged) >= plannedSets(item)
+const plannedSets = (item: Item): PlannedSets => item.target ?? { warmupSets: 0, sets: workSetCount(item.logged) }
+const isComplete = (item: Item) => workSetCount(item.logged) >= plannedSets(item).sets
 
 export function WorkoutPage() {
   const { date = '', planDayId = '' } = useParams()
@@ -143,7 +142,7 @@ function ExerciseCard({
     return draft?.exerciseId === exercise.id ? draft.type : null
   })
   const previousValues = previous?.sets ?? []
-  const type = manualType ?? nextType(logged, previousValues)
+  const type = manualType ?? nextType(logged, plannedSets(item))
   const suggestion = suggest(type, logged, previousValues)
   const entering = !readOnly && (!complete || extra || manualType !== null)
   const rows = buildRows(logged, previousValues, plannedSets(item))
@@ -160,12 +159,12 @@ function ExerciseCard({
           <span className="min-w-0 flex-1">
             <span className="block text-lg leading-snug font-bold break-words">{exercise.name}</span>
             <span className="block text-muted">
-              {target ? `${target.sets} × ${repRange(target)}, Pause ${formatRest(target.restSec)}` : 'Nicht mehr im Plan'}
+              {target ? `${formatSets(target)}, Pause ${formatRest(target.restSec)}` : 'Nicht mehr im Plan'}
             </span>
           </span>
           <span className={`figures shrink-0 text-lg font-bold ${complete ? 'text-green' : 'text-muted'}`}>
             <span className="sr-only">Arbeitssätze: </span>
-            {done}/{plannedSets(item)}
+            {done}/{plannedSets(item).sets}
           </span>
           <ChevronDown aria-hidden size={22} className={`shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </button>

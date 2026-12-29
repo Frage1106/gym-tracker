@@ -1,4 +1,4 @@
-import type { SetEntry, SetType } from '../db/schema'
+import type { PlanExercise, SetEntry, SetType } from '../db/schema'
 
 export type SetValues = Pick<SetEntry, 'type' | 'weight' | 'reps'>
 
@@ -12,11 +12,14 @@ export interface SetRow {
 
 const ofType = <T extends SetValues>(sets: T[], type: SetType) => sets.filter((s) => s.type === type)
 
+/** Aufwärm- und Arbeitssätze laut Plan */
+export type PlannedSets = Pick<PlanExercise, 'warmupSets' | 'sets'>
+
 /**
  * Alle Zeilen einer Übung: eingetragene Sätze plus die noch offenen, jeweils mit dem Wert vom letzten Mal.
  * Offene Aufwärmsätze entfallen, sobald der erste Arbeitssatz steht.
  */
-export function buildRows(logged: SetEntry[], previous: SetValues[], plannedWorkSets: number): SetRow[] {
+export function buildRows(logged: SetEntry[], previous: SetValues[], planned: PlannedSets): SetRow[] {
   const rows = (type: SetType, openCount: number): SetRow[] => {
     const done = ofType(logged, type)
     const prev = ofType(previous, type)
@@ -29,15 +32,15 @@ export function buildRows(logged: SetEntry[], previous: SetValues[], plannedWork
   }
   const workStarted = logged.some((s) => s.type === 'work')
   return [
-    ...rows('warmup', workStarted ? 0 : ofType(previous, 'warmup').length),
-    ...rows('work', plannedWorkSets),
+    ...rows('warmup', workStarted ? 0 : planned.warmupSets),
+    ...rows('work', planned.sets),
   ]
 }
 
-/** Welche Satzart als Nächstes dran ist: erst so viele Aufwärmsätze wie beim letzten Mal, dann Arbeitssätze. */
-export function nextType(logged: SetEntry[], previous: SetValues[]): SetType {
+/** Welche Satzart als Nächstes dran ist: erst die Aufwärmsätze aus dem Plan, dann Arbeitssätze. */
+export function nextType(logged: SetEntry[], planned: PlannedSets): SetType {
   if (logged.some((s) => s.type === 'work')) return 'work'
-  return ofType(logged, 'warmup').length < ofType(previous, 'warmup').length ? 'warmup' : 'work'
+  return ofType(logged, 'warmup').length < planned.warmupSets ? 'warmup' : 'work'
 }
 
 export interface Suggestion {

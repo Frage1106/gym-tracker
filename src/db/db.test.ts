@@ -6,7 +6,8 @@ import {
   previousSets, renamePlanDay, setDuration, startTraining, updateExercise, updateSet,
 } from './actions'
 import { createBackup, importBackup, parseBackup } from './backup'
-import { db } from './schema'
+import Dexie from 'dexie'
+import { db, GymDB } from './schema'
 
 const MON = '2026-12-28'
 const TUE = '2026-12-29'
@@ -205,5 +206,52 @@ describe('Backup', () => {
     broken.data.setEntries[0]!.weight = '80' as unknown as number
     expect(() => parseBackup(JSON.stringify(broken))).toThrow('beschädigt')
     expect(() => parseBackup(JSON.stringify({ ...good, data: { ...good.data, sessions: [] } }))).toThrow('unvollständig')
+  })
+})
+
+describe('Aufwärmsätze im Plan', () => {
+  // So sah eine Übung im Plan bis Version 2 aus
+  const oldItem = (id: string, exerciseId: string) =>
+    ({ id, planDayId: 'push', exerciseId, sets: 4, repMin: 6, repMax: 10, restSec: 150, order: 0 })
+  const session = (id: string, date: string, planDayId: string) =>
+    ({ id, date, planDayId, planName: 'Push', start: null, end: null, durationSec: null, note: '' })
+  const entry = (id: string, sessionId: string, type: 'warmup' | 'work') =>
+    ({ id, sessionId, exerciseId: 'bench', exerciseName: 'Bankdrücken', muscleGroup: 'Brust', setNumber: 1, type, weight: 40, reps: 8, createdAt: 1 })
+  const data = {
+    exercises: [{ id: 'bench', name: 'Bankdrücken', muscleGroup: 'Brust' }, { id: 'dips', name: 'Dips', muscleGroup: 'Trizeps' }],
+    planDays: [{ id: 'push', name: 'Push', weekdays: [1], order: 0 }],
+    planExercises: [oldItem('a', 'bench'), oldItem('b', 'dips')],
+    sessions: [session('s1', '2026-12-14', 'push'), session('s2', '2026-12-21', 'push'), session('s3', '2026-12-28', 'anderer')],
+    setEntries: [
+      entry('1', 's1', 'warmup'), entry('2', 's2', 'warmup'), entry('3', 's2', 'warmup'), entry('4', 's2', 'work'), entry('5', 's3', 'work'),
+    ],
+  }
+  const expected = [{ ...oldItem('a', 'bench'), warmupSets: 2 }, { ...oldItem('b', 'dips'), warmupSets: 0 }]
+
+  it('ein vorhandener Plan übernimmt die Zahl vom letzten Mal und behält alles andere', async () => {
+    await Dexie.delete('gym-alt')
+    const old = new Dexie('gym-alt')
+    old.version(2).stores({
+      exercises: 'id, name', planDays: 'id, order', planExercises: 'id, planDayId, exerciseId', sessions: 'id, date, planDayId', setEntries: 'id, sessionId, exerciseId',
+    })
+    for (const [table, rows] of Object.entries(data)) await old.table(table).bulkAdd(rows)
+    old.close()
+    const current = new GymDB('gym-alt')
+    expect(await current.planExercises.toArray()).toEqual(expected)
+    expect(await current.sessions.toArray()).toEqual(data.sessions)
+    expect(await current.setEntries.toArray()).toEqual(data.setEntries)
+    current.close()
+  })
+  it('ältere Backups lassen sich weiter einlesen', async () => {
+    await importBackup(parseBackup(JSON.stringify({ app: 'gym-tracker', version: 1, exportedAt: '', data })))
+    expect(await db.planExercises.toArray()).toEqual(expected)
+  })
+  it('neue Übungen speichern Aufwärm- und Arbeitssätze, auch im Backup', async () => {
+    const { push } = await setup()
+    await addPlanExercise(push, await createExercise('Dips', 'Trizeps'), { warmupSets: 2, sets: 4, restSec: 90 })
+    const backup = parseBackup(JSON.stringify(await createBackup()))
+    await db.planExercises.clear()
+    await importBackup(backup)
+    expect((await plannedExercises(push)).map((x) => [x.warmupSets, x.sets, x.restSec])).toEqual([[0, 3, 120], [2, 4, 90]])
   })
 })

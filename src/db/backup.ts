@@ -1,7 +1,7 @@
 import { isDateKey } from '../logic/date'
 import { isRunning } from '../logic/week'
 import { UserError } from './actions'
-import { db, type Exercise, type PlanDay, type PlanExercise, type Session, type SetEntry } from './schema'
+import { db, fillWarmupSets, type Exercise, type PlanDay, type PlanExercise, type Session, type SetEntry } from './schema'
 
 export interface Backup {
   app: 'gym-tracker'
@@ -45,7 +45,10 @@ const SHAPE: { [K in keyof Backup['data']]: Record<keyof Backup['data'][K][numbe
     id, name: text, order: num,
     weekdays: (v) => Array.isArray(v) && v.every((w) => Number.isInteger(w) && w >= 1 && w <= 7),
   },
-  planExercises: { id, planDayId: id, exerciseId: id, sets: num, repMin: num, repMax: num, restSec: num, order: num },
+  planExercises: {
+    id, planDayId: id, exerciseId: id, sets: num, restSec: num, order: num,
+    warmupSets: (v) => v === undefined || num(v), // fehlt in älteren Backups
+  },
   sessions: {
     id, date: isDateKey, planDayId: id, planName: text, start: numOrNull, end: numOrNull, durationSec: numOrNull, note: text,
   },
@@ -102,5 +105,6 @@ export async function importBackup({ data }: Backup): Promise<void> {
     await db.planExercises.bulkPut(data.planExercises)
     await db.sessions.bulkPut(sessions)
     await db.setEntries.bulkPut(data.setEntries.map((s) => ({ ...s, weight: Math.abs(s.weight) })))
+    await fillWarmupSets(db.planExercises, db.sessions, db.setEntries)
   })
 }

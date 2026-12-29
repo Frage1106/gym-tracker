@@ -149,7 +149,7 @@ export function Segmented<T extends string>({
 
 /** Zahl mit großen Plus- und Minusflächen. Antippen markiert den Wert, Tippen überschreibt ihn. */
 export function NumberField({
-  label, unit, value, onChange, onStep, decimal = false, invalid = false, inputRef,
+  label, unit, value, onChange, onStep, decimal = false, invalid = false, wideLabel = false, inputRef,
 }: {
   label: string
   unit?: string
@@ -158,12 +158,13 @@ export function NumberField({
   onStep: (direction: -1 | 1) => void
   decimal?: boolean
   invalid?: boolean
+  wideLabel?: boolean
   inputRef?: Ref<HTMLInputElement>
 }) {
   const id = useId()
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor={id} className="w-16 shrink-0 leading-tight font-semibold min-[380px]:w-20">
+      <label htmlFor={id} className={`${wideLabel ? 'w-27' : 'w-16 min-[380px]:w-20'} shrink-0 leading-tight font-semibold`}>
         {label}
         {unit && <span className="block text-sm font-normal text-muted">{unit}</span>}
       </label>

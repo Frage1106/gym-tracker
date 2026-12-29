@@ -136,7 +136,7 @@ function TodayCard({
             {exercises.map((e) => (
               <li key={e.id} className="flex justify-between gap-4">
                 <span className="min-w-0 break-words">{e.exercise.name}</span>
-                <span className="figures shrink-0 text-muted">{e.sets} × {repRange(e)}</span>
+                <span className="figures shrink-0 text-muted">{plural(e.sets, 'Satz', 'Sätze')}</span>
               </li>
             ))}
           </ul>
@@ -164,5 +164,3 @@ function TodayCard({
     </section>
   )
 }
-
-export const repRange = (e: { repMin: number; repMax: number }) => (e.repMin === e.repMax ? `${e.repMin}` : `${e.repMin}–${e.repMax}`)

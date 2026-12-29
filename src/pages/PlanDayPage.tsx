@@ -10,8 +10,7 @@ import { BackHeader, ConfirmButton, List, Page, SectionTitle, TextField } from '
 import { assignWeekday, deletePlanDay, movePlanExercise, plannedExercises, renamePlanDay, type PlannedExercise } from '../db/actions'
 import { db, type PlanDay } from '../db/schema'
 import { WEEKDAYS, WEEKDAYS_SHORT } from '../logic/date'
-import { formatRest } from '../logic/format'
-import { repRange } from './TodayPage'
+import { formatRest, formatSets } from '../logic/format'
 
 export function PlanDayPage() {
   const { id = '' } = useParams()
@@ -82,7 +81,7 @@ function Editor({ plan, others, items }: { plan: PlanDay; others: PlanDay[]; ite
               <li key={item.id} className="flex items-center">
                 <button type="button" onClick={() => setEditingId(item.id)} aria-haspopup="dialog" className="press min-h-16 min-w-0 flex-1 py-2 pl-4 text-left">
                   <span className="block text-lg leading-snug font-bold break-words">{item.exercise.name}</span>
-                  <span className="block text-muted">{item.sets} × {repRange(item)}, Pause {formatRest(item.restSec)}</span>
+                  <span className="block text-muted">{formatSets(item)}, Pause {formatRest(item.restSec)}</span>
                 </button>
                 <MoveButtons name={item.exercise.name} first={i === 0} last={i === items.length - 1} onMove={(step) => attempt(() => movePlanExercise(item.id, step))} />
               </li>

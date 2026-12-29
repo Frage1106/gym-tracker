@@ -25,7 +25,7 @@ Ein Nutzer, Bedienung fast nur am Handy, während des Trainings.
 ## Datenmodell
 - Exercise: Name, Muskelgruppe
 - PlanDay: Name, Wochentag, Reihenfolge
-- PlanExercise: PlanDay, Exercise, Sätze, Wdh.-Bereich, Pause
+- PlanExercise: PlanDay, Exercise, Aufwärmsätze, Arbeitssätze, Pause
 - Session: Datum, PlanDay, Start, Ende, Notiz
 - SetEntry: Session, Exercise, Satznummer, Gewicht in kg, Wdh.
 

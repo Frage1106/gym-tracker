@@ -30,36 +30,32 @@ function MusclePicker({ value, onChange }: { value: string | null; onChange: (gr
   )
 }
 
-/** Sätze, Wiederholungen und Pause als Texte, damit Felder beim Tippen kurz leer sein dürfen. */
+/** Aufwärmsätze, Arbeitssätze und Pause als Texte, damit Felder beim Tippen kurz leer sein dürfen. */
 function useTarget(initial: Target) {
+  const [warmupSets, setWarmupSets] = useState(String(initial.warmupSets))
   const [sets, setSets] = useState(String(initial.sets))
-  const [repMin, setRepMin] = useState(String(initial.repMin))
-  const [repMax, setRepMax] = useState(String(initial.repMax))
   const [restSec, setRestSec] = useState(initial.restSec)
-  const step = (text: string, set: (v: string) => void, max: number) => (d: -1 | 1) =>
-    set(String(Math.min(max, Math.max(1, (parseWhole(text, 1, max) ?? 0) + d))))
+  const step = (text: string, set: (v: string) => void, min: number, max: number) => (d: -1 | 1) =>
+    set(String(Math.min(max, Math.max(min, (parseWhole(text, min, max) ?? 0) + d))))
 
   const stepRest = (d: -1 | 1) => setRestSec(Math.min(900, Math.max(0, restSec + d * 15)))
 
   const read = (): Target => {
-    const s = parseWhole(sets, 1, 20)
-    const min = parseWhole(repMin, 1, 100)
-    const max = parseWhole(repMax, 1, 100)
-    if (s === null) throw new UserError('Trag 1 bis 20 Sätze ein.')
-    if (min === null || max === null) throw new UserError('Trag 1 bis 100 Wiederholungen ein.')
-    if (min > max) throw new UserError('„Wdh. von“ darf nicht größer sein als „Wdh. bis“.')
-    return { sets: s, repMin: min, repMax: max, restSec }
+    const warmup = parseWhole(warmupSets, 0, 10)
+    const work = parseWhole(sets, 1, 20)
+    if (warmup === null) throw new UserError('Trag 0 bis 10 Aufwärmsätze ein.')
+    if (work === null) throw new UserError('Trag 1 bis 20 Arbeitssätze ein.')
+    return { warmupSets: warmup, sets: work, restSec }
   }
 
   const fields = (
     <div className="space-y-3">
-      <NumberField label="Sätze" value={sets} onChange={setSets} onStep={step(sets, setSets, 20)} />
-      <NumberField label="Wdh. von" value={repMin} onChange={setRepMin} onStep={step(repMin, setRepMin, 100)} />
-      <NumberField label="Wdh. bis" value={repMax} onChange={setRepMax} onStep={step(repMax, setRepMax, 100)} />
+      <NumberField wideLabel label="Aufwärmsätze" value={warmupSets} onChange={setWarmupSets} onStep={step(warmupSets, setWarmupSets, 0, 10)} />
+      <NumberField wideLabel label="Arbeitssätze" value={sets} onChange={setSets} onStep={step(sets, setSets, 1, 20)} />
       <div className="flex items-center gap-2">
-        <span className="w-16 shrink-0 font-semibold min-[380px]:w-20">Pause</span>
+        <span className="w-27 shrink-0 font-semibold">Pause</span>
         <StepButton direction={-1} label="Pause verkürzen" onStep={stepRest} />
-        <output className="figures flex-1 text-center text-[1.75rem] font-bold">{formatRest(restSec)}</output>
+        <output className="figures flex-1 text-center text-xl font-bold whitespace-nowrap min-[380px]:text-[1.75rem]">{formatRest(restSec)}</output>
         <StepButton direction={1} label="Pause verlängern" onStep={stepRest} />
       </div>
     </div>

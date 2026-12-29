@@ -25,9 +25,9 @@ export interface PlanExercise {
   id: string
   planDayId: string
   exerciseId: string
+  warmupSets: number
+  /** Arbeitssätze */
   sets: number
-  repMin: number
-  repMax: number
   restSec: number
   order: number
 }
@@ -59,6 +59,24 @@ export interface SetEntry {
   createdAt: number
 }
 
+/**
+ * Ergänzt Übungen im Plan, die noch keine Aufwärmsätze festlegen: so viele wie beim letzten Mal.
+ * Der frühere Wdh.-Bereich bleibt in alten Einträgen stehen, wird aber nicht mehr benutzt.
+ */
+export async function fillWarmupSets(
+  planExercises: Table<PlanExercise, string>, sessions: Table<Session, string>, setEntries: Table<SetEntry, string>,
+): Promise<void> {
+  for (const item of await planExercises.filter((p) => p.warmupSets === undefined).toArray()) {
+    const sets = await setEntries.where('exerciseId').equals(item.exerciseId).toArray()
+    const samePlan = (s: Session) => Number(s.planDayId === item.planDayId)
+    const [last] = (await sessions.bulkGet([...new Set(sets.map((s) => s.sessionId))]))
+      .filter((s) => s !== undefined)
+      .sort((a, b) => samePlan(b) - samePlan(a) || b.date.localeCompare(a.date))
+    const warmupSets = sets.filter((s) => s.sessionId === last?.id && s.type === 'warmup').length
+    await planExercises.update(item.id, { warmupSets })
+  }
+}
+
 export class GymDB extends Dexie {
   exercises!: Table<Exercise, string>
   planDays!: Table<PlanDay, string>
@@ -80,6 +98,7 @@ export class GymDB extends Dexie {
     this.version(2).upgrade((tx) =>
       tx.table<SetEntry>('setEntries').filter((s) => s.weight < 0).modify((s) => { s.weight = Math.abs(s.weight) }),
     )
+    this.version(3).upgrade((tx) => fillWarmupSets(tx.table('planExercises'), tx.table('sessions'), tx.table('setEntries')))
   }
 }
 

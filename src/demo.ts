@@ -33,13 +33,13 @@ export async function seedDemo() {
     for (const [order, [name, weekdays, list]] of PLAN.entries()) {
       const planDayId = newId()
       await db.planDays.add({ id: planDayId, name, weekdays, order })
-      const items: (PlanExercise & { name: string; muscle: string; start: number; step: number })[] = []
+      const items: (PlanExercise & { name: string; muscle: string; repMin: number; repMax: number; start: number; step: number })[] = []
       for (const [i, [exName, muscle, sets, repMin, repMax, restSec, start, step]] of list.entries()) {
         const exerciseId = newId()
         await db.exercises.add({ id: exerciseId, name: exName, muscleGroup: muscle })
-        const item: PlanExercise = { id: newId(), planDayId, exerciseId, sets, repMin, repMax, restSec, order: i }
+        const item: PlanExercise = { id: newId(), planDayId, exerciseId, warmupSets: i < 2 && start > 0 ? 1 : 0, sets, restSec, order: i }
         await db.planExercises.add(item)
-        items.push({ ...item, name: exName, muscle, start, step })
+        items.push({ ...item, name: exName, muscle, repMin, repMax, start, step })
       }
       for (let ago = 42; ago >= 1; ago--) {
         const date = addDays(today, -ago)
@@ -53,7 +53,7 @@ export async function seedDemo() {
         for (const x of items) {
           const top = round(x.start + week * x.step * 1.6)
           const values: [SetType, number, number][] = [
-            ...(x.order < 2 && top > 0 ? [['warmup', round(top * 0.5), 12]] as [SetType, number, number][] : []),
+            ...Array.from({ length: x.warmupSets }, (): [SetType, number, number] => ['warmup', round(top * 0.5), 12]),
             ...Array.from({ length: x.sets }, (_, i): [SetType, number, number] => ['work', top, Math.max(x.repMin, x.repMax - i - ((ago + i) % 2))]),
           ]
           await db.setEntries.bulkAdd(values.map(([type, weight, reps], i): SetEntry => ({
