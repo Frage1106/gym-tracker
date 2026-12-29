@@ -21,22 +21,25 @@ export interface ImportTable {
   sessions: ImportSession[]
   /** Zeilen, die nicht übernommen werden */
   problems: { line: number; reason: string }[]
+  /** Gesetzt, wenn ganze Spalten fehlen. Dann ist nichts lesbar. */
+  missing: { columns: string[]; found: string[] } | null
 }
 
 type Column = 'date' | 'training' | 'exercise' | 'type' | 'weight' | 'reps' | 'sets' | 'duration' | 'muscle' | 'unit'
 
 /** Überschriften in Kleinbuchstaben und ohne Sonderzeichen. Englische Namen kommen aus Exporten anderer Apps. */
 const HEADERS: Record<Column, string[]> = {
-  date: ['datum', 'date', 'tag', 'starttime'],
-  training: ['training', 'einheit', 'trainingsplan', 'plan', 'workout', 'workoutname', 'title'],
+  date: ['datum', 'trainingsdatum', 'date', 'tag', 'starttime'],
   exercise: ['übung', 'uebung', 'exercise', 'exercisename', 'exercisetitle'],
   type: ['satzart', 'art', 'typ', 'settype', 'setorder'],
   weight: ['gewicht', 'gewichtkg', 'gewichtinkg', 'kg', 'weight', 'weightkg'],
   reps: ['wdh', 'wdhs', 'wiederholungen', 'wiederholung', 'reps'],
   sets: ['sätze', 'saetze', 'anzahlsätze', 'sets'],
-  duration: ['dauer', 'dauermin', 'dauerinminuten', 'minuten', 'duration'],
+  duration: ['dauer', 'trainingsdauer', 'dauermin', 'dauerinminuten', 'minuten', 'duration'],
   muscle: ['muskelgruppe', 'muskel', 'musclegroup'],
   unit: ['weightunit', 'gewichtseinheit'],
+  // Zuletzt, damit „Trainingsdauer“ oder „Training Datum“ nicht als Name des Trainings gilt.
+  training: ['training', 'einheit', 'trainingsplan', 'trainingstag', 'plan', 'workout', 'workoutname', 'title'],
 }
 /** Spalten der Vorlage. Gilt auch für eingefügte Zeilen ohne Überschrift. */
 export const TEMPLATE: { column: Column; label: string }[] = [
@@ -97,9 +100,9 @@ export function parseDate(text: string): DateKey | null {
     const k = `${y.length === 2 ? `20${y}` : y}-${String(m).padStart(2, '0')}-${d.padStart(2, '0')}`
     return isDateKey(k) ? k : null
   }
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/.exec(t)
+  const iso = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)/.exec(t)
   if (iso) return key(iso[1]!, iso[2]!, iso[3]!)
-  const german = /^(\d{1,2})\.\s?(\d{1,2})\.\s?(\d{4}|\d{2})(?!\d)/.exec(t)
+  const german = /^(\d{1,2})[.-]\s?(\d{1,2})[.-]\s?(\d{4}|\d{2})(?!\d)/.exec(t)
   if (german) return key(german[3]!, german[2]!, german[1]!)
   const named = /^(\d{1,2})\.?\s+([a-zä]+)\.?\s+(\d{4})(?!\d)/i.exec(t)
   if (!named) return null
@@ -127,26 +130,64 @@ export function parseDuration(text: string): number | null {
 
 const isWarmup = (text: string) => /^(w|a|aw|(warm|aufw).*)$/i.test(text.trim())
 
+const hasNoYear = (text: string) => /^([a-zä]{2,10}\.?,?\s+)?\d{1,2}\.\s?\d{1,2}\.$/i.test(text.trim())
+
+/** Ordnet Überschriften zu: erst der ganze Text ohne Klammern, dann einzelne Wörter wie in „Datum / Tag“. */
+function readHeader(cells: string[]): Map<Column, number> {
+  const columns = new Map<Column, number>()
+  const texts = cells.map((c) => c.toLowerCase().replace(/\(.*?\)|\[.*?\]/g, ' '))
+  const matchers: ((text: string, name: string) => boolean)[] = [
+    (text, name) => text.replace(/[^a-zäöüß]/g, '') === name,
+    (text, name) => text.split(/[^a-zäöüß]+/).includes(name),
+  ]
+  for (const matches of matchers) {
+    for (const [column, names] of Object.entries(HEADERS) as [Column, string[]][]) {
+      if (columns.has(column)) continue
+      const used = new Set(columns.values())
+      // Der erste Name in der Liste passt am besten: „Training“ vor „Trainingstag“.
+      const i = names.map((name) => texts.findIndex((text, index) => !used.has(index) && matches(text, name))).find((index) => index >= 0)
+      if (i !== undefined) columns.set(column, i)
+    }
+  }
+  return columns
+}
+
+/** Sucht das Datum am Inhalt, wenn die Überschrift fehlt, anders heißt oder dort nur „Montag“ steht. */
+function findDateColumn(columns: Map<Column, number>, rows: { cells: string[] }[]) {
+  const share = (i: number) => {
+    const filled = rows.map((r) => r.cells[i] ?? '').filter(Boolean)
+    return filled.length === 0 ? 0 : filled.filter((c) => parseDate(c) || hasNoYear(c)).length / filled.length
+  }
+  const named = columns.get('date')
+  if (named !== undefined && share(named) > 0) return
+  const used = new Set(columns.values())
+  const all = Array.from({ length: Math.max(0, ...rows.map((r) => r.cells.length)) }, (_, i) => i)
+  const free = all.filter((i) => !used.has(i))
+  const found = [...free, ...all].find((i) => share(i) >= 0.5)
+  if (found === undefined) return
+  for (const [column, i] of columns) if (i === found) columns.delete(column)
+  columns.set('date', found)
+}
+
 /** Liest eine Zeile pro Satz und fasst sie zu Einheiten zusammen. Übernimmt nur Tage vor heute. */
 export function parseImport(text: string, today: DateKey): ImportTable {
   const rows = parseCells(text)
   const problems: ImportTable['problems'] = []
-  if (rows.length === 0) return { sessions: [], problems }
+  if (rows.length === 0) return { sessions: [], problems, missing: null }
 
-  const normal = (s: string) => s.toLowerCase().replace(/[^a-zäöüß]/g, '')
   let columns = new Map<Column, number>()
   if (parseDate(rows[0]!.cells[0]!)) {
     columns = new Map(TEMPLATE.map(({ column }, i) => [column, i]))
   } else {
-    const head = rows.shift()!
-    for (const [column, names] of Object.entries(HEADERS) as [Column, string[]][]) {
-      const i = head.cells.findIndex((c) => names.includes(normal(c)))
-      if (i >= 0) columns.set(column, i)
-    }
+    // Über der Tabelle stehen manchmal noch ein Titel oder leere Spaltenköpfe.
+    const heads = rows.slice(0, 10).map((r) => readHeader(r.cells))
+    const best = heads.reduce((max, h, i) => (h.size > heads[max]!.size ? i : max), 0)
+    columns = heads[best]!
+    const head = rows.splice(0, best + 1).at(-1)!
+    findDateColumn(columns, rows)
     const missing = TEMPLATE.slice(0, 5).filter(({ column }) => column !== 'training' && !columns.has(column))
     if (missing.length > 0) {
-      problems.push({ line: head.line, reason: `Diese Spalten fehlen: ${missing.map((m) => m.label).join(', ')}.` })
-      return { sessions: [], problems }
+      return { sessions: [], problems, missing: { columns: missing.map((m) => m.label), found: head.cells.filter(Boolean) } }
     }
   }
 
@@ -163,7 +204,10 @@ export function parseImport(text: string, today: DateKey): ImportTable {
 
     const fail = (reason: string) => void problems.push({ line, reason })
     const date = parseDate(dateText)
-    if (!date) { fail(dateText ? `„${dateText}“ ist kein lesbares Datum.` : 'Das Datum fehlt.'); continue }
+    if (!date) {
+      fail(!dateText ? 'Das Datum fehlt.' : hasNoYear(dateText) ? `Bei „${dateText}“ fehlt das Jahr.` : `„${dateText}“ ist kein lesbares Datum.`)
+      continue
+    }
     if (date >= today) { fail('Das Datum liegt nicht in der Vergangenheit.'); continue }
     if (!exercise) { fail('Die Übung fehlt.'); continue }
     if (/^lb/i.test(cell('unit'))) { fail('Das Gewicht steht in Pfund statt in kg.'); continue }
@@ -185,7 +229,7 @@ export function parseImport(text: string, today: DateKey): ImportTable {
     }
     for (let i = 0; i < count; i++) session.sets.push({ ...set })
   }
-  return { sessions: [...sessions.values()].sort((a, b) => a.date.localeCompare(b.date)), problems }
+  return { sessions: [...sessions.values()].sort((a, b) => a.date.localeCompare(b.date)), problems, missing: null }
 }
 
 /** Excel speichert CSV je nach Auswahl als UTF-8 oder im alten Windows-Zeichensatz. */

@@ -23,14 +23,14 @@ export function ImportPage() {
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
-  const [preview, setPreview] = useState<(ImportPreview & Pick<ImportTable, 'problems'>) | null>(null)
+  const [preview, setPreview] = useState<(ImportPreview & Pick<ImportTable, 'problems' | 'missing'>) | null>(null)
 
   const check = (content: string) =>
     attempt(async () => {
       if (content.trimStart().startsWith('{')) throw new UserError('Das ist ein Backup. Lies es unter „Einstellungen“ mit „Backup einlesen“ ein.')
-      const { sessions, problems } = parseImport(content, today)
-      if (sessions.length === 0 && problems.length === 0) throw new UserError('Darin stehen keine Einheiten.')
-      setPreview({ ...(await previewImport(sessions)), problems })
+      const { sessions, problems, missing } = parseImport(content, today)
+      if (sessions.length === 0 && problems.length === 0 && !missing) throw new UserError('Darin stehen keine Einheiten.')
+      setPreview({ ...(await previewImport(sessions)), problems, missing })
     })
 
   return (
@@ -113,15 +113,28 @@ export function ImportPage() {
 const MAX_PROBLEMS = 8
 
 function Preview({ preview, onMuscle, onCancel, onImport }: {
-  preview: ImportPreview & Pick<ImportTable, 'problems'>
+  preview: ImportPreview & Pick<ImportTable, 'problems' | 'missing'>
   onMuscle: (name: string, muscleGroup: string) => void
   onCancel: () => void
   onImport: () => Promise<void>
 }) {
   const [busy, setBusy] = useState(false)
-  const { sessions, existing, newExercises, problems } = preview
+  const { sessions, existing, newExercises, problems, missing } = preview
   const sets = sessions.reduce((sum, s) => sum + s.sets.length, 0)
   const open = newExercises.filter((e) => e.muscleGroup === null).length
+  if (missing) {
+    return (
+      <>
+        <p className="font-bold">{missing.columns.length === 1 ? 'Diese Spalte fehlt' : 'Diese Spalten fehlen'} in deiner Tabelle: {missing.columns.join(', ')}</p>
+        {missing.found.length > 0 && <p className="mt-2 break-words">Gefunden: {missing.found.map((f) => `„${f}“`).join(', ')}</p>}
+        <p className="mt-2 mb-5 text-muted">
+          In der ersten Zeile müssen die Überschriften stehen.
+          {missing.columns.includes('Datum') && ' Schreib das Datum mit Jahr, zum Beispiel 3.11.2025.'}
+        </p>
+        <Button className="w-full" onClick={onCancel}>Schließen</Button>
+      </>
+    )
+  }
   return (
     <>
       {sessions.length > 0 ? (

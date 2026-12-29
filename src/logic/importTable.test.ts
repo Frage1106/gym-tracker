@@ -13,7 +13,7 @@ describe('Tabelle lesen', () => {
     expect(parseCells('a;b\n\n\nc;d').map((r) => r.line)).toEqual([1, 4])
   })
   it('liest gängige Datumsformen und lehnt unklare ab', () => {
-    for (const t of ['3.11.2025', '03.11.25', 'Mo, 3.11.2025', '2025-11-03', '2025-11-03 18:03:00', '3. November 2025', '3 Nov 2025, 18:03']) {
+    for (const t of ['3.11.2025', '03.11.25', 'Mo, 3.11.2025', '2025-11-03', '2025-11-03 18:03:00', '2025/11/03', '3-11-2025', '3. November 2025', '3 Nov 2025, 18:03']) {
       expect(parseDate(t), t).toBe('2025-11-03')
     }
     expect(parseDate('1. März 2025')).toBe('2025-03-01')
@@ -61,9 +61,29 @@ describe('Alte Einheiten', () => {
     expect(problems.map((p) => p.line)).toEqual([2, 3, 4, 5])
     expect(sessions).toHaveLength(1)
     expect(sessions[0]!.training).toBe('Training')
-    expect(parseImport('Name;Wert\na;1', TODAY).problems[0]!.reason).toBe('Diese Spalten fehlen: Datum, Übung, Gewicht, Wdh..')
-    expect(parseImport(TEMPLATE.map((t) => t.label).join(';'), TODAY)).toEqual({ sessions: [], problems: [] })
-    expect(parseImport('', TODAY)).toEqual({ sessions: [], problems: [] })
+    expect(parseImport('Name;Wert\na;1', TODAY).missing).toEqual({ columns: ['Datum', 'Übung', 'Gewicht', 'Wdh.'], found: ['Name', 'Wert'] })
+    expect(parseImport(TEMPLATE.map((t) => t.label).join(';'), TODAY)).toEqual({ sessions: [], problems: [], missing: null })
+    expect(parseImport('', TODAY)).toEqual({ sessions: [], problems: [], missing: null })
+  })
+  it('erkennt das Datum auch bei anderer oder fehlender Überschrift', () => {
+    for (const head of ['Datum', 'Trainingsdatum', 'Trainingstag', 'Datum (TT.MM.JJJJ)', 'Datum/Tag', 'Datum Training', 'Wann', 'Woche', '']) {
+      const { sessions, missing } = parseImport(`${head};Training;Übung;Gewicht;Wdh.\n3.11.2025;Push;Dips;10;8\n;;;10;7`, TODAY)
+      expect(missing, head).toBeNull()
+      expect(sessions.map((s) => [s.date, s.training, s.sets.length]), head).toEqual([['2025-11-03', 'Push', 2]])
+    }
+    // Wochentag und Datum in zwei Spalten, Datum ganz hinten
+    expect(parseImport('Tag;Übung;Gewicht;Wdh;\nMontag;Dips;10;8;3.11.2025', TODAY).sessions[0]!.date).toBe('2025-11-03')
+    // Trainingstag ist hier der Name des Trainings
+    expect(parseImport('Datum;Trainingstag;Übung;Gewicht;Wdh\n3.11.2025;Push;Dips;10;8', TODAY).sessions[0]!.training).toBe('Push')
+  })
+  it('überspringt Titelzeilen über der Tabelle', () => {
+    const { sessions, problems } = parseImport('Mein Training;;;\n\nDatum;Übung;Gewicht in kg;Wdh. pro Satz\n3.11.2025;Dips;10;8', TODAY)
+    expect(problems).toEqual([])
+    expect(sessions[0]!.sets).toHaveLength(1)
+  })
+  it('sagt, wenn das Datum ganz fehlt oder kein Jahr hat', () => {
+    expect(parseImport('Training;Übung;Gewicht;Wdh.\nPush;Dips;10;8', TODAY).missing).toEqual({ columns: ['Datum'], found: ['Training', 'Übung', 'Gewicht', 'Wdh.'] })
+    expect(parseImport('Wann;Übung;Gewicht;Wdh.\n3.11.;Dips;10;8', TODAY).problems).toEqual([{ line: 2, reason: 'Bei „3.11.“ fehlt das Jahr.' }])
   })
   it('schlägt Muskelgruppen vor', () => {
     const cases: Record<string, string | null> = {
