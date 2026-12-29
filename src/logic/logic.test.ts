@@ -3,7 +3,6 @@ import type { PlanDay, Session, SetEntry, SetType } from '../db/schema'
 import { addDays, formatRelative, isDateKey, isoWeek, mondayOf, weekDates, weekdayOf } from './date'
 import { formatClock, formatDuration, parseReps, parseWeight, weightToInput } from './format'
 import { buildRows, nextType, setsPerMuscle, suggest, topSet, volume } from './sets'
-import { niceTicks } from './ticks'
 import { dayStatus } from './week'
 
 let n = 0
@@ -48,9 +47,7 @@ describe('Zahlen', () => {
     expect(parseWeight('82.5')).toBe(82.5)
     expect(parseWeight(' 0 ')).toBe(0)
     expect(parseWeight('80,')).toBe(80)
-    expect(parseWeight('-17,5')).toBe(-17.5)
-    expect(Object.is(parseWeight('-0'), 0)).toBe(true)
-    for (const bad of ['', '-', '--5', '1000', '1,2,3', 'abc', '1,234', ',']) expect(parseWeight(bad)).toBeNull()
+    for (const bad of ['', '-5', '1000', '1,2,3', 'abc', '1,234', ',']) expect(parseWeight(bad)).toBeNull()
   })
   it('Wiederholungen nur ganzzahlig ab 1', () => {
     expect(parseReps('12')).toBe(12)
@@ -105,10 +102,6 @@ describe('Sätze', () => {
     expect(volume([set('warmup', 100, 10), set('work', 80, 10), set('work', 50, 10)])).toBe(1300)
     expect(topSet([set('warmup', 200, 1), set('work', 80, 8), set('work', 80, 9)])).toMatchObject({ weight: 80, reps: 9 })
     expect(topSet([set('warmup', 200, 1)])).toBeNull()
-    // Unterstützung: weniger Hilfe ist schwerer, bewegt aber kein Zusatzgewicht
-    expect(topSet([set('work', -30, 8), set('work', -20, 6)])).toMatchObject({ weight: -20, reps: 6 })
-    expect(volume([set('work', -30, 8), set('work', 10, 6)])).toBe(60)
-    expect(niceTicks(-20, -20)).toEqual([-25, -22.5, -20, -17.5, -15])
     expect(setsPerMuscle([set('work', 1, 1, 'Rücken'), set('work', 1, 1), set('work', 1, 1), set('warmup', 1, 1, 'Rücken')])).toEqual([
       { muscle: 'Brust', count: 2 }, { muscle: 'Rücken', count: 1 },
     ])

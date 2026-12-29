@@ -35,9 +35,6 @@ export function SetForm({
   // Nach dem Speichern steht an derselben Stelle schon der nächste Satz. Ein Doppeltipp darf ihn nicht mitspeichern.
   const [shownAt] = useState(() => performance.now())
 
-  // Mit Minusgewicht wird Unterstützung eingetragen. Sonst hört der Minusknopf bei 0 auf.
-  const minWeight = (parseWeight(initial.weight) ?? 0) < 0 ? -999 : 0
-
   const edit = (change: Partial<SetTexts>) => {
     const next = { ...texts, ...change }
     setTexts(next)
@@ -82,7 +79,7 @@ export function SetForm({
         invalid={error?.field === 'weight'}
         inputRef={weightRef}
         onChange={(weight) => edit({ weight })}
-        onStep={(d) => edit({ weight: weightToInput(Math.min(999, Math.max(minWeight, (parseWeight(texts.weight) ?? 0) + d * WEIGHT_STEP))) })}
+        onStep={(d) => edit({ weight: weightToInput(Math.min(999, Math.max(0, (parseWeight(texts.weight) ?? 0) + d * WEIGHT_STEP))) })}
       />
       <NumberField
         label="Wdh."

@@ -76,6 +76,10 @@ export class GymDB extends Dexie {
       sessions: 'id, date, planDayId',
       setEntries: 'id, sessionId, exerciseId',
     })
+    // Es gibt keine Minusgewichte. Kurz ließen sie sich importieren: Vorzeichen entfernen, Betrag behalten.
+    this.version(2).upgrade((tx) =>
+      tx.table<SetEntry>('setEntries').filter((s) => s.weight < 0).modify((s) => { s.weight = Math.abs(s.weight) }),
+    )
   }
 }
 

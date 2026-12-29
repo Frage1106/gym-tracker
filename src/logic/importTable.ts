@@ -113,12 +113,12 @@ export function parseDate(text: string): DateKey | null {
   return month < 0 ? null : key(named[3]!, month + 1, named[1]!)
 }
 
-/** Leer = ohne Zusatzgewicht, Minus = Unterstützung. Sonst bis 999,99 kg, null bei ungültigem Wert. */
+/** Leer = ohne Zusatzgewicht. Ein Minus vor dem Gewicht fällt weg. Sonst 0 bis 999,99 kg, null bei ungültigem Wert. */
 function parseKg(text: string): number | null {
-  const t = text.replace(/kg$/i, '').trim().replace(',', '.').replace('−', '-')
+  const t = text.replace(/kg$/i, '').trim().replace(',', '.').replace(/^[-−]\s*(?=\d)/, '')
   if (t === '') return 0
-  if (!/^-?\d{1,3}(\.\d+)?$/.test(t)) return null
-  return Math.round(Number(t) * 100) / 100 || 0
+  if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null
+  return Math.round(Number(t) * 100) / 100
 }
 
 /** "64", "64 Min", "1:04", "1 Std 4 Min", "1h 4m" in Sekunden. Ab zehn vor dem Doppelpunkt sind es Minuten: "45:30". */

@@ -60,9 +60,9 @@ export function workSetCount(sets: SetValues[]): number {
   return ofType(sets, 'work').length
 }
 
-/** Bewegtes Gewicht in kg, nur Arbeitssätze. Unterstützung (Minusgewicht) zählt nicht mit. */
+/** Bewegtes Gewicht in kg, nur Arbeitssätze. */
 export function volume(sets: SetValues[]): number {
-  return ofType(sets, 'work').reduce((sum, s) => sum + Math.max(0, s.weight) * s.reps, 0)
+  return ofType(sets, 'work').reduce((sum, s) => sum + s.weight * s.reps, 0)
 }
 
 /** Schwerster Arbeitssatz, bei gleichem Gewicht der mit mehr Wiederholungen. */

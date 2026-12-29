@@ -35,7 +35,7 @@ type Check = (v: unknown) => boolean
 const text: Check = (v) => typeof v === 'string'
 const id: Check = (v) => typeof v === 'string' && v.length > 0
 const num: Check = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
-/** Minusgewicht heißt Unterstützung. */
+/** Ältere Backups können Minusgewichte enthalten, das Vorzeichen fällt beim Einlesen weg. */
 const weight: Check = (v) => typeof v === 'number' && Number.isFinite(v)
 const numOrNull: Check = (v) => v === null || num(v)
 
@@ -101,6 +101,6 @@ export async function importBackup({ data }: Backup): Promise<void> {
     await db.planDays.bulkPut(data.planDays)
     await db.planExercises.bulkPut(data.planExercises)
     await db.sessions.bulkPut(sessions)
-    await db.setEntries.bulkPut(data.setEntries)
+    await db.setEntries.bulkPut(data.setEntries.map((s) => ({ ...s, weight: Math.abs(s.weight) })))
   })
 }
