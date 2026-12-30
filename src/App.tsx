@@ -4,12 +4,12 @@ import { BottomDock } from './components/BottomDock'
 import { Toast } from './components/Toast'
 import { CalendarPage } from './pages/CalendarPage'
 import { ExercisePage } from './pages/ExercisePage'
-import { HistoryPage } from './pages/HistoryPage'
 import { ImportPage } from './pages/ImportPage'
 import { PlanDayPage } from './pages/PlanDayPage'
 import { PlanPage } from './pages/PlanPage'
 import { SessionPage } from './pages/SessionPage'
 import { SettingsPage } from './pages/SettingsPage'
+import { StatsPage } from './pages/StatsPage'
 import { SummaryPage } from './pages/SummaryPage'
 import { TodayPage } from './pages/TodayPage'
 import { WidgetPage } from './pages/WidgetPage'
@@ -30,7 +30,8 @@ export function App() {
         <Route path="/kalender" element={<CalendarPage />} />
         <Route path="/plan" element={<PlanPage />} />
         <Route path="/plan/:id" element={<PlanDayPage />} />
-        <Route path="/verlauf" element={<HistoryPage />} />
+        <Route path="/statistiken" element={<StatsPage />} />
+        <Route path="/verlauf" element={<Navigate to="/statistiken" replace />} />
         <Route path="/uebung/:id" element={<ExercisePage />} />
         <Route path="/einheit/:id" element={<SessionPage />} />
         <Route path="/einheit/:id/fertig" element={<SummaryPage />} />

@@ -6,6 +6,7 @@ import { addDays, formatDayMonth, isoWeek, mondayOf, WEEKDAYS, weekDates, weekda
 import { formatDuration, plural } from '../logic/format'
 import { setsPerMuscle } from '../logic/sets'
 import { dayStatus, plannedFor } from '../logic/week'
+import { BarRows } from './BarRows'
 import { Plate, STATUS_TEXT } from './Plate'
 import { PeriodHeader } from './PeriodHeader'
 import { sessionSummary } from './SessionList'
@@ -27,7 +28,6 @@ export function WeekView({ today, date: shown, onDate }: { today: DateKey; date:
 
   const totalSec = data?.sessions.reduce((sum, s) => sum + (s.durationSec ?? 0), 0) ?? 0
   const muscles = setsPerMuscle(data?.sets ?? [])
-  const most = Math.max(1, ...muscles.map((m) => m.count))
 
   return (
     <>
@@ -81,15 +81,7 @@ export function WeekView({ today, date: shown, onDate }: { today: DateKey; date:
           {muscles.length === 0 ? (
             <p className="text-muted">Sobald du Arbeitssätze einträgst, siehst du hier die Verteilung.</p>
           ) : (
-            <ul className="space-y-2.5 rounded-2xl bg-mat p-4">
-              {muscles.map((m) => (
-                <li key={m.muscle} className="grid grid-cols-[6.25rem_1fr_2rem] items-center gap-2">
-                  <span className="truncate">{m.muscle}</span>
-                  <span aria-hidden className="h-4 rounded-r bg-green" style={{ width: `${(m.count / most) * 100}%` }} />
-                  <span className="figures text-right text-lg font-bold">{m.count}</span>
-                </li>
-              ))}
-            </ul>
+            <BarRows rows={muscles.map((m) => ({ label: m.muscle, value: m.count }))} />
           )}
         </>
       )}

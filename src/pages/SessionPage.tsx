@@ -27,7 +27,7 @@ export function SessionPage() {
   if (!session) {
     return (
       <Page>
-        <BackHeader title="Einheit nicht gefunden" fallback="/verlauf" />
+        <BackHeader title="Einheit nicht gefunden" fallback="/kalender" />
         <p className="text-muted">Sie wurde wahrscheinlich gelöscht.</p>
       </Page>
     )

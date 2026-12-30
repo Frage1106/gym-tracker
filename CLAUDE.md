@@ -20,7 +20,7 @@ Ein Nutzer, Bedienung fast nur am Handy, während des Trainings.
 1. Heute: anstehende Einheit starten, Sätze eintragen
 2. Woche: Mo–So, geplante und erledigte Einheiten, Sätze pro Muskelgruppe
 3. Plan: Trainingstage und Übungen anlegen, ändern, sortieren
-4. Verlauf: frühere Einheiten, Gewichtsverlauf pro Übung
+4. Statistiken: Trainings, Dauer, Kilogramm und Übungen für Woche, Monat, Jahr oder gesamt, Gewichtsverlauf pro Übung
 
 ## Datenmodell
 - Exercise: Name, Muskelgruppe

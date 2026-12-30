@@ -101,7 +101,7 @@ function Editor({ plan, others, items }: { plan: PlanDay; others: PlanDay[]; ite
             if (await attempt(() => deletePlanDay(plan.id))) back()
           }}
         />
-        <p className="text-center text-muted">Frühere Einheiten bleiben im Verlauf.</p>
+        <p className="text-center text-muted">Frühere Einheiten bleiben im Kalender.</p>
       </div>
 
       <AddExerciseSheet open={adding} planDayId={plan.id} used={items.map((i) => i.exerciseId)} onClose={() => setAdding(false)} />

@@ -33,7 +33,7 @@ export function WorkoutPage() {
     return (
       <Page>
         <BackHeader title="Training nicht gefunden" fallback="/" />
-        <p className="text-muted">Dieses Training wurde aus dem Plan gelöscht. Frühere Einheiten findest du im Verlauf.</p>
+        <p className="text-muted">Dieses Training wurde aus dem Plan gelöscht. Frühere Einheiten findest du im Kalender.</p>
       </Page>
     )
   }

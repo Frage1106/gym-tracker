@@ -16,14 +16,14 @@ export function ExercisePage() {
   const { id = '' } = useParams()
   const data = useLiveQuery(() => load(id), [id])
   if (!data) return <Page>{null}</Page>
-  if (!data.exercise) return <Page><BackHeader title="Übung nicht gefunden" fallback="/verlauf" /></Page>
+  if (!data.exercise) return <Page><BackHeader title="Übung nicht gefunden" fallback="/statistiken" /></Page>
   const points = data.units.flatMap(({ session, sets }) => {
     const best = topSet(sets)
     return best ? [{ date: session.date, weight: best.weight, reps: best.reps }] : []
   })
   return (
     <Page>
-      <BackHeader title={data.exercise.name} subtitle={data.exercise.muscleGroup} fallback="/verlauf?ansicht=uebungen" />
+      <BackHeader title={data.exercise.name} subtitle={data.exercise.muscleGroup} fallback="/statistiken" />
       {points.length > 0 && <WeightChart key={points.length} points={points} />}
       {data.units.length === 0 ? (
         <p className="text-muted">Zu dieser Übung gibt es noch keine Sätze.</p>

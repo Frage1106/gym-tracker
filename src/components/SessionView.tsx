@@ -53,7 +53,7 @@ const openRows = (item: SessionItem, draft: ExerciseDraft, past: boolean) =>
 export function SessionView({ name, at, session, items, planExists, past }: SessionViewProps) {
   const today = useToday()
   const navigate = useNavigate()
-  const back = useBack(past ? '/verlauf' : '/')
+  const back = useBack(past ? '/kalender' : '/')
   const rest = useRest()
   const [open, setOpen] = useState<Open | null>(null)
   const close = () => setOpen(null)
@@ -226,7 +226,7 @@ export function SessionView({ name, at, session, items, planExists, past }: Sess
             {running && inMenu.item.target && (
               <Button onClick={() => { rest.start(inMenu.item.target!.restSec); close() }}>Pause starten</Button>
             )}
-            <ButtonRouterLink to={`/uebung/${inMenu.item.exercise.id}`}>Verlauf ansehen</ButtonRouterLink>
+            <ButtonRouterLink to={`/uebung/${inMenu.item.exercise.id}`}>Gewichtsverlauf ansehen</ButtonRouterLink>
             {inMenu.item.target && <ButtonRouterLink to={`/plan/${at.planDayId}`}>Im Plan bearbeiten</ButtonRouterLink>}
           </div>
         )}

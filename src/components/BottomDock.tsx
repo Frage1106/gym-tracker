@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CalendarDays, ChartLine, ChevronRight, ClipboardList, Dumbbell, Settings } from 'lucide-react'
+import { CalendarDays, ChartColumn, ChevronRight, ClipboardList, Dumbbell, Settings } from 'lucide-react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { findRunning } from '../db/actions'
 import { formatClock } from '../logic/format'
@@ -9,7 +9,7 @@ const TABS = [
   { to: '/', label: 'Heute', Icon: Dumbbell },
   { to: '/plan', label: 'Plan', Icon: ClipboardList },
   { to: '/kalender', label: 'Kalender', Icon: CalendarDays },
-  { to: '/verlauf', label: 'Verlauf', Icon: ChartLine },
+  { to: '/statistiken', label: 'Statistiken', Icon: ChartColumn },
   { to: '/einstellungen', label: 'Einstellungen', Icon: Settings },
 ]
 
