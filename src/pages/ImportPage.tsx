@@ -37,14 +37,14 @@ export function ImportPage() {
     <Page>
       <BackHeader title="Alte Einheiten importieren" fallback="/einstellungen" />
       <p>Schreib deine alten Einheiten in eine Tabelle, zum Beispiel in Excel oder Numbers. Jede Zeile ist ein Satz:</p>
-      <div className="mt-4 overflow-x-auto rounded-2xl bg-mat px-3 py-2">
+      <div className="mt-4 overflow-x-auto">
         <table className="figures w-full text-left text-[0.9375rem]">
           <thead>
             <tr className="text-muted">{TEMPLATE.slice(0, 5).map(({ label }) => <th key={label} className="py-1.5 pr-2 font-semibold last:pr-0">{label}</th>)}</tr>
           </thead>
           <tbody>
             {EXAMPLE.map((row, i) => (
-              <tr key={i} className="border-t border-line/70">{row.map((c, j) => <td key={j} className="py-1.5 pr-2 last:pr-0">{c}</td>)}</tr>
+              <tr key={i} className="border-t border-raised">{row.map((c, j) => <td key={j} className="py-1.5 pr-2 last:pr-0">{c}</td>)}</tr>
             ))}
           </tbody>
         </table>
@@ -85,7 +85,7 @@ export function ImportPage() {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          className="w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-accent"
+          className="w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-chalk"
         />
       </label>
       <Button className="mt-2 w-full" disabled={!text.trim()} onClick={() => check(text)}>Eingefügtes prüfen</Button>
@@ -170,7 +170,7 @@ function Preview({ preview, onMuscle, onCancel, onImport }: {
                   <select
                     value={e.muscleGroup ?? ''}
                     onChange={(ev) => onMuscle(e.name, ev.target.value)}
-                    className={`h-12 w-36 shrink-0 rounded-xl border-2 bg-floor px-2 font-semibold ${e.muscleGroup ? 'border-line' : 'border-accent'}`}
+                    className={`h-12 w-36 shrink-0 rounded-xl border-2 bg-floor px-2 font-semibold ${e.muscleGroup ? 'border-line' : 'border-chalk'}`}
                   >
                     <option value="" disabled>Auswählen</option>
                     {MUSCLE_GROUPS.map((g) => <option key={g}>{g}</option>)}

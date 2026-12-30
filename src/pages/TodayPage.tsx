@@ -1,21 +1,20 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronRight } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
+import { STATUS_TEXT } from '../components/DayCircle'
 import { useElapsed, useShownDay } from '../components/hooks'
-import { Plate, STATUS_TEXT } from '../components/Plate'
-import { SessionList } from '../components/SessionList'
 import { attempt } from '../components/Toast'
 import { NewTraining } from '../components/TrainingChoice'
-import { Button, Empty, Page, PageTitle, SectionTitle } from '../components/ui'
+import { Button, Empty, Page, Stage } from '../components/ui'
 import { useDayOpener } from '../components/useDayOpener'
 import { plannedExercises, planDaysSorted, startTraining } from '../db/actions'
-import { db, type Session } from '../db/schema'
-import { formatLong, WEEKDAYS_SHORT, weekDates, type DateKey } from '../logic/date'
+import { db, type PlanDay, type Session } from '../db/schema'
+import { formatLong, fromDateKey, WEEKDAYS, WEEKDAYS_SHORT, weekDates, weekdayOf, type DateKey } from '../logic/date'
 import { formatClock, formatDuration, plural } from '../logic/format'
 import { groupByExercise, workSetCount } from '../logic/sets'
-import { dayStatus, isRunning, isTimerPending, plannedFor } from '../logic/week'
+import { dayStatus, isRunning, isTimerPending, nextPlanned, plannedFor, type DayStatus } from '../logic/week'
 
-interface CardData {
+interface TrainingData {
   /** null = geplant, noch nichts eingetragen */
   session: Session | null
   planDayId: string
@@ -34,7 +33,7 @@ async function load(day: DateKey, today: DateKey) {
 
   // Was gerade läuft, steht oben.
   const own = week.filter((s) => s.date === day).sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)))
-  const cards: CardData[] = await Promise.all(own.map(async (session) => {
+  const trainings: TrainingData[] = await Promise.all(own.map(async (session) => {
     const sets = await db.setEntries.where('sessionId').equals(session.id).toArray()
     return {
       session,
@@ -48,10 +47,8 @@ async function load(day: DateKey, today: DateKey) {
   }))
   const status = dayStatus(day, today, week, planDays)
   const plan = status === 'planned' || status === 'missed' ? plannedFor(day, planDays) : null
-  if (plan) cards.push({ session: null, planDayId: plan.id, name: plan.name, exercises: await planned(plan.id), workSets: 0 })
-
-  const last = (await db.sessions.where('date').below(day).last()) ?? null
-  return { planDays, week, cards, last, lastSets: last ? await db.setEntries.where('sessionId').equals(last.id).toArray() : [] }
+  if (plan) trainings.push({ session: null, planDayId: plan.id, name: plan.name, exercises: await planned(plan.id), workSets: 0 })
+  return { planDays, week, trainings }
 }
 
 /** Ein Tag der Woche: anfangs heute, über die Tage oben auch jeder andere. */
@@ -62,127 +59,146 @@ export function TodayPage() {
   return <Day today={today} show={show} {...data} />
 }
 
-function Day({ day, today, show, planDays, week, cards, last, lastSets }: {
+function Day({ day, today, show, planDays, week, trainings }: {
   day: DateKey
   today: DateKey
   show: (day: DateKey) => void
 } & Awaited<ReturnType<typeof load>>) {
   const { openDay, chooser } = useDayOpener(today, week, planDays)
-  const started = cards.some((c) => c.session !== null)
+  const dates = weekDates(day)
+  const started = trainings.some((t) => t.session !== null)
+  const corners = `${day === dates[0] ? 'rounded-tl-none' : ''} ${day === dates[6] ? 'rounded-tr-none' : ''}`
   return (
     <Page>
-      <PageTitle>{formatLong(day)}</PageTitle>
+      <h1 className="title mb-4 text-[clamp(1.375rem,6.9vw,1.75rem)] [font-stretch:96%]">{formatLong(day)}</h1>
 
-      <div className="mb-6 grid grid-cols-7">
-        {weekDates(day).map((date, i) => {
+      <div className="-mx-4 flex">
+        {dates.map((date, i) => {
           const status = dayStatus(date, today, week, planDays)
+          const shown = date === day
           return (
             <button
               key={date}
               type="button"
               onClick={() => show(date)}
               aria-label={`${date === today ? 'Heute, ' : ''}${formatLong(date)}: ${STATUS_TEXT[status]}`}
-              aria-pressed={date === day}
-              className={`press flex flex-col items-center gap-1.5 rounded-xl py-2 text-sm font-semibold aria-pressed:bg-mat aria-pressed:text-chalk ${date === today ? 'text-accent' : 'text-muted'}`}
+              aria-pressed={shown}
+              data-edge={i === 0 ? 'first' : i === 6 ? 'last' : undefined}
+              className={`flex h-21 min-w-0 flex-1 flex-col items-center gap-0.5 pt-2.5 leading-tight ${shown ? 'stage stage-tab' : status === 'rest' ? 'text-muted' : ''}`}
             >
-              {WEEKDAYS_SHORT[i]}
-              <Plate status={status} size={36} />
+              <span className={`text-sm ${date === today ? 'font-bold text-chalk' : shown ? 'font-medium' : 'font-medium text-muted'}`}>{date === today ? 'Heute' : WEEKDAYS_SHORT[i]}</span>
+              <span className="figures text-xl leading-tight font-semibold">{fromDateKey(date).getDate()}</span>
+              <DayMark status={status} />
             </button>
           )
         })}
       </div>
 
-      {cards.length > 0 ? (
-        <div className="space-y-3">
-          {cards.map((c) => <TrainingCard key={c.session?.id ?? c.planDayId} day={day} today={today} {...c} />)}
-        </div>
-      ) : planDays.length === 0 ? (
-        <Empty title="Leg deinen ersten Trainingsplan an">
+      {planDays.length === 0 && trainings.length === 0 ? (
+        <Empty className={`-mt-px p-4 ${corners}`} title="Leg deinen ersten Trainingsplan an">
           <p className="mb-4">Gib ihm einen Namen, füge Übungen hinzu und leg fest, an welchen Tagen du ihn machst.</p>
           <NewTraining startOpen />
         </Empty>
       ) : (
-        <Empty title={day === today ? 'Heute ist Ruhetag' : 'Ruhetag'}>
-          <p>{day < today ? 'Für diesen Tag ist kein Training eingetragen.' : `Im Wochenplan liegt ${day === today ? 'heute' : 'an diesem Tag'} kein Training.`}</p>
-        </Empty>
+        <Stage className={`-mt-px space-y-10 p-4 ${corners}`}>
+          {trainings.map((t) => <Training key={t.session?.id ?? t.planDayId} day={day} today={today} {...t} />)}
+          {trainings.length === 0 && <RestDay day={day} today={today} planDays={planDays} />}
+        </Stage>
       )}
 
       {planDays.length > 0 && !started && (
-        <Button variant="quiet" className="mt-2 w-full" onClick={() => openDay(day, false)}>
-          {day > today ? 'Wochentage im Plan ändern' : day < today ? `${cards.length > 0 ? 'Anderes Training' : 'Training'} nachtragen` : cards.length > 0 ? 'Anderes Training machen' : 'Trotzdem trainieren'}
+        <Button variant="quiet" className="mt-1.5" onClick={() => openDay(day, false)}>
+          {day > today ? 'Wochentage im Plan ändern' : day < today ? `${trainings.length > 0 ? 'Anderes Training' : 'Training'} nachtragen` : trainings.length > 0 ? 'Anderes Training machen' : 'Trotzdem trainieren'}
         </Button>
-      )}
-
-      {last && (
-        <>
-          <SectionTitle>{day >= today ? 'Letztes Training' : 'Training davor'}</SectionTitle>
-          <SessionList today={today} sessions={[last]} sets={lastSets} />
-        </>
       )}
       {chooser}
     </Page>
   )
 }
 
-function TrainingCard({ day, today, session, planDayId, name, exercises, workSets }: { day: DateKey; today: DateKey } & CardData) {
+/** Haken = erledigt, Punkt = geplant, hohler Punkt = nicht eingetragen, grüner Punkt = angefangen. */
+function DayMark({ status }: { status: DayStatus }) {
+  return (
+    <span aria-hidden className="grid h-5 place-items-center">
+      {status === 'done' ? <Check size={19} strokeWidth={3.5} className="text-green" /> : status !== 'rest' && (
+        <span className={`size-2 rounded-full ${{ planned: 'bg-chalk', missed: 'border-2 border-muted', running: 'bg-green', started: 'bg-green' }[status]}`} />
+      )}
+    </span>
+  )
+}
+
+const NAME = 'title text-[2.5rem] leading-[1.1] break-words'
+
+function RestDay({ day, today, planDays }: { day: DateKey; today: DateKey; planDays: PlanDay[] }) {
+  const next = nextPlanned(day, planDays)
+  return (
+    <div>
+      <h2 className={NAME}>Ruhetag</h2>
+      <p className="mt-1.5 text-muted">
+        {day < today
+          ? 'Für diesen Tag ist kein Training eingetragen.'
+          : next ? `Als Nächstes kommt ${next.plan.name} am ${WEEKDAYS[weekdayOf(next.date) - 1]}.` : 'Im Wochenplan liegt noch kein Training.'}
+      </p>
+    </div>
+  )
+}
+
+function Training({ day, today, session, planDayId, name, exercises, workSets }: { day: DateKey; today: DateKey } & TrainingData) {
   const navigate = useNavigate()
   const running = session !== null && isRunning(session)
   const done = session !== null && !running && !isTimerPending(session, today)
   const elapsed = useElapsed(running ? session.start : null)
-  const workout = `/training/${day}/${planDayId}`
+  const workout = done ? `/einheit/${session.id}` : `/training/${day}/${planDayId}`
   const plannedSets = exercises.reduce((sum, e) => sum + e.sets, 0)
+  const [left, right] = done
+    ? [session.durationSec === null ? 'Erledigt' : `Erledigt in ${formatDuration(session.durationSec)}`, plural(workSets, 'Satz', 'Sätze')]
+    : session
+      ? ['Angefangen', `${workSets} von ${plural(plannedSets, 'Satz', 'Sätzen')}`]
+      : exercises.length === 0
+        ? ['Noch keine Übungen eingetragen', '']
+        : [day < today ? 'Nicht eingetragen' : plural(exercises.length, 'Übung', 'Übungen'), plural(plannedSets, 'Satz', 'Sätze')]
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-mat">
-      <Link to={done ? `/einheit/${session.id}` : workout} className="press block p-5 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="title text-[2.25rem] break-words">{name}</h2>
-          <ChevronRight aria-hidden size={26} className="mt-2 shrink-0 text-muted" />
-        </div>
-        {running && <p className="figures mt-2 text-[2.75rem] leading-none font-bold text-accent">{formatClock(elapsed)}</p>}
-        <p className="mt-2 text-muted">
-          {done
-            ? `${day === today ? 'Fertig für heute' : 'Erledigt'}${session.durationSec !== null ? `, ${formatDuration(session.durationSec)}` : ''}, ${plural(workSets, 'Arbeitssatz', 'Arbeitssätze')}`
-            : session
-              ? `${workSets} von ${plural(plannedSets, 'Arbeitssatz', 'Arbeitssätzen')} eingetragen`
-              : exercises.length > 0
-                ? `${day < today ? 'Nicht eingetragen, ' : ''}${plural(exercises.length, 'Übung', 'Übungen')}, ${plural(plannedSets, 'Arbeitssatz', 'Arbeitssätze')}`
-                : 'Noch keine Übungen eingetragen'}
+    <div>
+      <Link to={workout} className="press block">
+        <h2 className={NAME}>{name}</h2>
+        {running && <p role="timer" className="figures mt-2 text-[2.75rem] leading-none font-semibold">{formatClock(elapsed)}</p>}
+        <p className="mt-1.5 flex justify-between gap-4 text-muted">
+          <span>{left}</span>
+          <span className="figures shrink-0">{right}</span>
         </p>
         {exercises.length > 0 && (
-          <ul className="mt-4 space-y-1.5">
+          <ul className="mt-4 space-y-3 text-[1.1875rem] leading-snug font-medium">
             {exercises.map((e) => (
               <li key={e.id} className="flex justify-between gap-4">
                 <span className="min-w-0 break-words">{e.name}</span>
-                <span className="figures shrink-0 text-muted">{plural(e.sets, 'Satz', 'Sätze')}</span>
+                <span className="figures shrink-0 font-semibold"><span className="sr-only">Sätze: </span>{e.sets}</span>
               </li>
             ))}
           </ul>
         )}
       </Link>
-      {!done && (
-        <div className="p-4 pt-1">
-          {running ? (
-            <Button variant="primary" className="w-full" onClick={() => navigate(workout)}>Weiter eintragen</Button>
-          ) : exercises.length === 0 ? (
-            <Button variant="primary" className="w-full" onClick={() => navigate(`/plan/${planDayId}`)}>Übungen hinzufügen</Button>
-          ) : day < today ? (
-            <Button className="w-full" onClick={() => navigate(workout)}>Training nachtragen</Button>
-          ) : day > today ? (
-            <Button className="w-full" onClick={() => navigate(`/training/${today}/${planDayId}`)}>Heute vorziehen</Button>
-          ) : (
-            <Button
-              variant="primary"
-              className="w-full"
-              onClick={async () => {
-                if (await attempt(() => startTraining(today, planDayId))) navigate(workout)
-              }}
-            >
-              Training beginnen
-            </Button>
-          )}
-        </div>
+      {done ? (
+        <Button variant="primary" className="mt-5.5 w-full" onClick={() => navigate(workout)}>Einheit ansehen</Button>
+      ) : running ? (
+        <Button variant="primary" className="mt-5.5 w-full" onClick={() => navigate(workout)}>Weiter eintragen</Button>
+      ) : exercises.length === 0 ? (
+        <Button variant="primary" className="mt-5.5 w-full" onClick={() => navigate(`/plan/${planDayId}`)}>Übungen hinzufügen</Button>
+      ) : day < today ? (
+        <Button variant="primary" className="mt-5.5 w-full" onClick={() => navigate(workout)}>Training nachtragen</Button>
+      ) : day > today ? (
+        <Button variant="primary" className="mt-5.5 w-full" onClick={() => navigate(`/training/${today}/${planDayId}`)}>Heute vorziehen</Button>
+      ) : (
+        <Button
+          variant="primary"
+          className="mt-5.5 w-full"
+          onClick={async () => {
+            if (await attempt(() => startTraining(today, planDayId))) navigate(workout)
+          }}
+        >
+          Training beginnen
+        </Button>
       )}
-    </section>
+    </div>
   )
 }

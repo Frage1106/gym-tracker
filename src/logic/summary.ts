@@ -2,6 +2,13 @@ import type { Session, SetEntry } from '../db/schema'
 import { formatLong, mondayOf, type DateKey } from './date'
 import { formatDuration, formatNumber, plural } from './format'
 import { groupByExercise, topSet, volume, workSetCount, type SetValues } from './sets'
+import { isRunning } from './week'
+
+/** Eine Einheit in Kurzform: „57 Min, 17 Sätze“ */
+export function sessionSummary(session: Session, sets: SetEntry[]): string {
+  const time = isRunning(session) ? 'läuft gerade' : session.durationSec !== null ? formatDuration(session.durationSec) : null
+  return [time, plural(workSetCount(sets), 'Satz', 'Sätze')].filter(Boolean).join(', ')
+}
 
 /** Wievieltes Training es insgesamt und in seiner Woche war. */
 export function trainingCount(session: Session, sessions: Session[]): { total: number; week: number } {

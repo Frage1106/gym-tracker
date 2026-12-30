@@ -57,17 +57,17 @@ export function formatLong(key: DateKey): string {
   return `${WEEKDAYS[weekdayOf(key) - 1]}, ${d.getDate()}. ${MONTHS[d.getMonth()]}`
 }
 
-/** "Mo, 28.12." */
-export function formatShort(key: DateKey): string {
-  const d = fromDateKey(key)
-  return `${WEEKDAYS_SHORT[weekdayOf(key) - 1]}, ${d.getDate()}.${d.getMonth() + 1}.`
-}
-
 /** "29. Dez.", in anderen Jahren "29. Dez. 2025" */
 export function formatDay(key: DateKey, today: DateKey): string {
   const d = fromDateKey(key)
   const month = MONTHS[d.getMonth()]!
   return `${d.getDate()}. ${month.length > 4 ? `${month.slice(0, 3)}.` : month}${key.slice(0, 4) === today.slice(0, 4) ? '' : ` ${key.slice(0, 4)}`}`
+}
+
+/** Wochentage eines Plans (1 = Montag): bis zwei ausgeschrieben, sonst kurz: „Mo, Mi und Fr“ */
+export function formatWeekdays(weekdays: number[]): string {
+  const names = [...weekdays].sort((a, b) => a - b).map((w) => (weekdays.length > 2 ? WEEKDAYS_SHORT : WEEKDAYS)[w - 1]!)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} und ${names.at(-1)}` : names[0] ?? ''
 }
 
 /** "17:52" */
@@ -89,6 +89,12 @@ export function timeOn(key: DateKey, time: string): number | null {
 export function formatDayMonth(key: DateKey): string {
   const d = fromDateKey(key)
   return `${d.getDate()}.${d.getMonth() + 1}.`
+}
+
+/** Woche in einer Zeile: "28.12. bis 3.1.", in anderen Jahren "21.12. bis 27.12.25" */
+export function formatWeek(monday: DateKey, today: DateKey): string {
+  const sunday = addDays(monday, 6)
+  return `${formatDayMonth(monday)} bis ${formatDayMonth(sunday)}${sunday.slice(0, 4) < today.slice(0, 4) ? sunday.slice(2, 4) : ''}`
 }
 
 /** "28.12.2026" */

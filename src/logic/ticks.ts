@@ -9,10 +9,3 @@ export function niceTicks(min: number, max: number): number[] {
   const count = Math.ceil((max - first) / step)
   return Array.from({ length: count + 1 }, (_, i) => first + i * step)
 }
-
-/** Runde Achsenwerte ab 0 für Balken. steps: bevorzugte Schritte, zum Beispiel für Minuten. */
-export function barTicks(max: number, steps: number[] = []): number[] {
-  let step = steps.find((s) => max / s <= 4)
-  for (let ten = 1; step === undefined; ten *= 10) step = [1, 2, 5].map((s) => s * ten).find((s) => max / s <= 4)
-  return Array.from({ length: Math.max(1, Math.ceil(max / step)) + 1 }, (_, i) => i * step!)
-}

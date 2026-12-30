@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { PlanDay, Session, SetEntry, SetType } from '../db/schema'
-import { addDays, formatRelative, isDateKey, isoWeek, mondayOf, weekDates, weekdayOf } from './date'
+import { addDays, formatRelative, formatWeek, formatWeekdays, isDateKey, isoWeek, mondayOf, weekDates, weekdayOf } from './date'
 import { formatClock, formatDuration, parseReps, parseWeight, weightToInput, formatSets } from './format'
 import { setsPerMuscle, topSet, volume } from './sets'
-import { buildRows, plannedRows, withRowAdded, withRowRemoved, withRowType, withTexts, type SetRow } from './rows'
-import { summarize, summaryText, trainingCount } from './summary'
+import { buildRows, hasOpenSets, nextOpenExercise, plannedRows, shortInfo, withRowAdded, withRowRemoved, withRowType, withTexts, type SetRow } from './rows'
+import { sessionSummary, summarize, summaryText, trainingCount } from './summary'
 import type { ExerciseDraft } from '../db/draft'
-import { dayStatus } from './week'
+import { dayStatus, nextPlanned } from './week'
 
 let n = 0
 const set = (type: SetType, weight: number, reps: number, muscleGroup = 'Brust'): SetEntry => ({
@@ -41,6 +41,14 @@ describe('Datum', () => {
     expect(formatRelative('2026-12-27', '2026-12-29')).toBe('Sonntag, 27. Dezember')
     expect(formatRelative('2025-11-03', '2026-12-29')).toBe('Montag, 3. November 2025')
     expect(formatRelative('2026-12-31', '2027-01-01')).toBe('Gestern')
+  })
+  it('nennt eine Woche, frühere Jahre mit Jahreszahl', () => {
+    expect(formatWeek('2026-12-28', '2026-12-30')).toBe('28.12. bis 3.1.')
+    expect(formatWeek('2026-12-28', '2027-01-02')).toBe('28.12. bis 3.1.')
+    expect(formatWeek('2025-12-15', '2026-12-30')).toBe('15.12. bis 21.12.25')
+  })
+  it('nennt die Wochentage eines Plans', () => {
+    expect([[], [1], [4, 1], [5, 1, 3]].map(formatWeekdays)).toEqual(['', 'Montag', 'Montag und Donnerstag', 'Mo, Mi und Fr'])
   })
 })
 
@@ -108,6 +116,24 @@ describe('Sätze', () => {
     expect(d).toEqual({ rows: ['warmup', 'work'], texts: { 2: { weight: '90', reps: '5' } } })
     expect(withTexts(d, 2, null).texts).toEqual({})
   })
+  it('nach dem letzten Arbeitssatz kommt die nächste Übung mit offenen Sätzen, ausgelassenes Aufwärmen zählt nicht', () => {
+    expect(hasOpenSets(buildRows([at(2, 'work', 80, 8)], previous, plannedRows(plan(1, 2))))).toBe(true)
+    expect(hasOpenSets(buildRows([at(2, 'work', 80, 8), at(3, 'work', 80, 8)], previous, plannedRows(plan(1, 2))))).toBe(false)
+    expect(nextOpenExercise([true, false, true, true], 1)).toBe(2)
+    expect(nextOpenExercise([true, false, false], 1)).toBe(0)
+    expect(nextOpenExercise([false, true])).toBe(1)
+    expect(nextOpenExercise([false, false], 0)).toBe(-1)
+  })
+  it('beschreibt eine Übung in Kurzform', () => {
+    const rows = (logged: SetEntry[] = []) => buildRows(logged, [], plannedRows(plan(1, 3)))
+    expect(shortInfo(rows(), [105, 105, 105])).toBe('3 × 105 kg')
+    expect(shortInfo(rows(), [82.5, 85, 80])).toBe('3 × 80–85 kg')
+    expect(shortInfo(rows(), [105, null, null])).toBe('3 Sätze')
+    expect(shortInfo(rows(), [0, 0, 0])).toBe('3 Sätze')
+    expect(shortInfo(rows([at(2, 'work', 105, 8)]), [105, 105, 105])).toBe('1 von 3 Sätzen')
+    expect(shortInfo(rows([at(1, 'warmup', 60, 8)]), [105, 105, 105])).toBe('3 × 105 kg')
+    expect(shortInfo([], [])).toBe('0 Sätze')
+  })
   it('nennt die Sätze im Plan', () => {
     expect([formatSets(plan(0, 1)), formatSets(plan(1, 3)), formatSets(plan(2, 3))]).toEqual(['1\u00a0Arbeitssatz', '1\u00a0Aufwärmsatz, 3\u00a0Arbeitssätze', '2\u00a0Aufwärmsätze, 3\u00a0Arbeitssätze'])
   })
@@ -130,6 +156,10 @@ describe('Zusammenfassung', () => {
     expect(trainingCount(all[0]!, all)).toEqual({ total: 4, week: 3 })
     expect(trainingCount(all[3]!, all)).toEqual({ total: 3, week: 2 })
     expect(trainingCount(all[1]!, all)).toEqual({ total: 1, week: 1 })
+  })
+  it('nennt eine Einheit in Kurzform', () => {
+    expect(sessionSummary(session('a', '2026-12-29'), [set('warmup', 40, 10), set('work', 80, 8)])).toBe('1 Std, 1 Satz')
+    expect(sessionSummary({ ...session('a', '2026-12-29'), durationSec: null }, [set('work', 80, 8), set('work', 80, 8)])).toBe('2 Sätze')
   })
   it('rechnet mit Arbeitssätzen und nennt den besten Satz je Übung', () => {
     const other = { ...set('warmup', 20, 10), exerciseId: 'x', exerciseName: 'Dips', createdAt: 1e9 }
@@ -154,6 +184,12 @@ describe('Tagesstatus', () => {
     expect(dayStatus(today, today, [session({ start: 1 })], plan)).toBe('running')
     expect(dayStatus(today, today, [session({ start: 1, end: 2, durationSec: 1 })], plan)).toBe('done')
     expect(dayStatus(today, today, [session({})], plan)).toBe('started')
+  })
+  it('findet das nächste Training im Wochenplan', () => {
+    expect(nextPlanned('2026-12-29', plan)).toMatchObject({ date: '2026-12-31', plan: { name: 'Push' } })
+    expect(nextPlanned('2026-12-31', plan)?.date).toBe('2027-01-04')
+    expect(nextPlanned(today, [{ ...plan[0]!, weekdays: [2] }])?.date).toBe('2027-01-05')
+    expect(nextPlanned(today, [{ ...plan[0]!, weekdays: [] }])).toBeNull()
   })
   it('nachgetragene Tage gelten auch ohne Zeit als erledigt', () => {
     expect(dayStatus('2026-12-28', today, [session({ date: '2026-12-28' })], plan)).toBe('done')

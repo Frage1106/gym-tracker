@@ -5,7 +5,7 @@ import { formatRelative, type DateKey } from '../logic/date'
 import { formatDuration } from '../logic/format'
 import { isRunning, isTimerPending, plannedFor } from '../logic/week'
 import { TrainingChoice } from './TrainingChoice'
-import { List, Sheet } from './ui'
+import { Sheet } from './ui'
 
 /**
  * Ein Tipp auf einen Tag: erledigte Einheit ansehen (bei mehreren mit Auswahl), geplantes Training
@@ -37,16 +37,16 @@ export function useDayOpener(today: DateKey, sessions: Session[], planDays: Plan
         <TrainingChoice planDays={planDays} onChoose={(id) => navigate(`/training/${choosing}/${id}`)} />
       </Sheet>
       <Sheet open={listing !== null} onClose={() => setListing(null)} title={listing ? formatRelative(listing, today) : ''}>
-        <List>
+        <ul>
           {sessions.filter((s) => s.date === listing).map((s) => (
             <li key={s.id}>
-              <Link to={`/einheit/${s.id}`} className="press flex min-h-14 items-center justify-between gap-3 bg-raised px-4 py-2">
-                <span className="min-w-0 text-lg font-bold break-words">{s.planName}</span>
-                {s.durationSec !== null && <span className="shrink-0 text-muted">{formatDuration(s.durationSec)}</span>}
+              <Link to={`/einheit/${s.id}`} className="press flex min-h-14 items-center justify-between gap-3 py-2">
+                <span className="min-w-0 text-xl font-bold break-words">{s.planName}</span>
+                {s.durationSec !== null && <span className="figures shrink-0 text-muted">{formatDuration(s.durationSec)}</span>}
               </Link>
             </li>
           ))}
-        </List>
+        </ul>
       </Sheet>
     </>
   )

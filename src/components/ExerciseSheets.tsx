@@ -20,7 +20,7 @@ function MusclePicker({ value, onChange }: { value: string | null; onChange: (gr
             type="button"
             aria-pressed={value === g}
             onClick={() => onChange(g)}
-            className="press min-h-12 rounded-xl bg-raised px-4 font-semibold aria-pressed:bg-yellow aria-pressed:text-ink"
+            className="press min-h-12 rounded-xl bg-raised px-4 font-semibold aria-pressed:bg-chalk aria-pressed:text-floor"
           >
             {g}
           </button>
@@ -110,10 +110,10 @@ function AddExercise({ planDayId, used, onDone }: { planDayId: string; used: str
         <TextField label="Name der Übung" value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Bankdrücken" maxLength={60} enterKeyHint="done" />
       </div>
       {matches.length > 0 && (
-        <ul className={`space-y-2 ${query && !exact ? 'max-h-72 overflow-y-auto overscroll-contain' : ''}`}>
+        <ul className={query && !exact ? 'max-h-72 overflow-y-auto overscroll-contain' : ''}>
           {matches.map((e) => (
             <li key={e.id}>
-              <button type="button" onClick={() => setPicked(e)} className="press flex min-h-14 w-full items-center justify-between gap-3 rounded-xl bg-raised px-4 text-left">
+              <button type="button" onClick={() => setPicked(e)} className="press flex min-h-13 w-full items-center justify-between gap-3 text-left text-[1.0625rem]">
                 <span className="min-w-0 font-semibold break-words">{e.name}</span>
                 <span className="shrink-0 text-muted">{e.muscleGroup}</span>
               </button>

@@ -1,3 +1,4 @@
+import { formatNumber, plural } from './format'
 import type { ExerciseDraft, SetTexts } from '../db/draft'
 import type { PlanExercise, SetEntry, SetType } from '../db/schema'
 import type { SetValues } from './sets'
@@ -41,6 +42,28 @@ export function buildRows(logged: SetEntry[], previous: SetValues[], open: (SetT
     rows.push({ position, type, number: same.length + 1, logged: set, previous: own, suggested: own ?? today ?? past.at(-1) ?? null })
   }
   return rows
+}
+
+const isOpen = (r: SetRow) => !r.logged && r.type === 'work'
+
+/** Bei dieser Übung fehlen noch Arbeitssätze. Aufwärmsätze darf man auslassen. */
+export const hasOpenSets = (rows: SetRow[]) => rows.some(isOpen)
+
+/** Übung, die als Nächstes dran ist: die nächste mit offenen Sätzen, sonst eine frühere. -1, wenn alles abgehakt ist. */
+export function nextOpenExercise(open: boolean[], after = -1): number {
+  const next = open.findIndex((o, i) => o && i > after)
+  return next >= 0 ? next : open.indexOf(true)
+}
+
+/** Übung in Kurzform: „3 × 105 kg“, mittendrin „1 von 3 Sätzen“. weights: Gewichte der Arbeitssätze, soweit bekannt */
+export function shortInfo(rows: SetRow[], weights: (number | null)[]): string {
+  const work = rows.filter((r) => r.type === 'work')
+  const left = work.filter(isOpen).length
+  if (left > 0 && left < work.length) return `${work.length - left} von ${plural(work.length, 'Satz', 'Sätzen')}`
+  const known = weights.filter((w) => w !== null)
+  const [min, max] = [Math.min(...known), Math.max(...known)]
+  if (known.length < work.length || !(max > 0)) return plural(work.length, 'Satz', 'Sätze')
+  return `${work.length} × ${min === max ? '' : `${formatNumber(min)}–`}${formatNumber(max)} kg`
 }
 
 /** Reihen als Liste nach Platz, damit sie sich ändern lassen. */

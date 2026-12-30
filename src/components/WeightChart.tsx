@@ -38,10 +38,10 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
   }
 
   return (
-    <figure className="rounded-2xl bg-mat p-4">
+    <figure>
       <figcaption>
         <span className="block text-muted">Schwerster Arbeitssatz am {formatDate(current.date)}</span>
-        <span className="figures block text-[2rem] leading-tight font-bold">{formatNumber(current.weight)} kg × {current.reps}</span>
+        <span className="figures block text-[1.75rem] leading-tight font-bold">{formatNumber(current.weight)} kg × {current.reps}</span>
       </figcaption>
       {points.length > 1 && (
         <svg
@@ -66,20 +66,20 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
         >
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)} stroke="var(--color-line)" strokeWidth="1" />
-              <text x={M.left - 8} y={y(t) + 4} textAnchor="end" fontSize="12" fill="var(--color-muted)" className="figures">{formatNumber(t)}</text>
+              <line x1={M.left} x2={W - M.right} y1={y(t)} y2={y(t)} stroke="var(--color-raised)" strokeWidth="1" />
+              <text x={M.left - 8} y={y(t) + 4} textAnchor="end" fontSize="13" fill="var(--color-muted)" className="figures">{formatNumber(t)}</text>
             </g>
           ))}
           <line x1={x(times[selected]!)} x2={x(times[selected]!)} y1={M.top} y2={H - M.bottom} stroke="var(--color-muted)" strokeWidth="1" />
           <polyline
             points={points.map((p, i) => `${x(times[i]!)},${y(p.weight)}`).join(' ')}
-            fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
+            fill="none" stroke="var(--color-chalk)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"
           />
           {points.map((p, i) => (i === selected || points.length <= 20) && (
-            <circle key={p.date + i} cx={x(times[i]!)} cy={y(p.weight)} r={i === selected ? 6 : 4} fill="var(--color-accent)" stroke="var(--color-mat)" strokeWidth="2" />
+            <circle key={p.date + i} cx={x(times[i]!)} cy={y(p.weight)} r={i === selected ? 6 : 4} fill="var(--color-chalk)" stroke="var(--ground)" strokeWidth="2" />
           ))}
-          <text x={M.left} y={H - 6} fontSize="12" fill="var(--color-muted)">{formatDate(points[0]!.date)}</text>
-          {t1 !== t0 && <text x={W - M.right} y={H - 6} textAnchor="end" fontSize="12" fill="var(--color-muted)">{formatDate(points.at(-1)!.date)}</text>}
+          <text x={M.left} y={H - 6} fontSize="13" fill="var(--color-muted)">{formatDate(points[0]!.date)}</text>
+          {t1 !== t0 && <text x={W - M.right} y={H - 6} textAnchor="end" fontSize="13" fill="var(--color-muted)">{formatDate(points.at(-1)!.date)}</text>}
         </svg>
       )}
     </figure>

@@ -1,13 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Download, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { saveFile } from '../components/saveFile'
 import { attempt, showMessage } from '../components/Toast'
-import { Button, LinkRow, List, Page, PageTitle, SectionTitle, Sheet, SwitchRow } from '../components/ui'
+import { Button, LinkRow, Page, PageTitle, Sheet, Stage, SwitchRow } from '../components/ui'
 import { createBackup, importBackup, parseBackup, type Backup } from '../db/backup'
 import { db } from '../db/schema'
 import { toDateKey } from '../logic/date'
-import { plural } from '../logic/format'
+import { formatNumber, plural } from '../logic/format'
 import { getTheme, setTheme } from '../theme'
 
 const saveBackup = async () =>
@@ -17,17 +16,16 @@ export function SettingsPage() {
   const input = useRef<HTMLInputElement>(null)
   const [backup, setBackup] = useState<Backup | null>(null)
   const [theme, setShown] = useState(getTheme)
-  const counts = useLiveQuery(async () => ({ sessions: await db.sessions.count(), sets: await db.setEntries.count() }))
+  const sessions = useLiveQuery(() => db.sessions.count())
 
   return (
     <Page>
       <PageTitle>Einstellungen</PageTitle>
 
-      <List>
+      <ul>
         <li>
           <SwitchRow
             label="Dunkles Design"
-            hint={theme === 'dark' ? 'Ausschalten für helles Design' : 'Helles Design ist aktiv'}
             checked={theme === 'dark'}
             onChange={(dark) => {
               const next = dark ? 'dark' : 'light'
@@ -36,20 +34,18 @@ export function SettingsPage() {
             }}
           />
         </li>
-        <li><LinkRow to="/import" label="Alte Einheiten importieren" hint="Aus einer Tabelle, zum Beispiel aus Excel" /></li>
-        <li><LinkRow to="/widget" label="iPhone-Widget" hint="Wochenplan auf dem Homescreen" /></li>
-      </List>
+        <li><LinkRow to="/import" label="Alte Einheiten importieren" /></li>
+        <li><LinkRow to="/widget" label="iPhone-Widget" /></li>
+      </ul>
 
-      <SectionTitle>Backup</SectionTitle>
-      <p>
-        Alle Daten liegen nur auf diesem Gerät{counts && `, bisher ${plural(counts.sessions, 'Einheit', 'Einheiten')} mit ${plural(counts.sets, 'Satz', 'Sätzen')}`}.
-        Wenn du die App oder die Browserdaten löschst, sind sie weg. Sichere sie deshalb ab und zu als Datei.
-      </p>
-
-      <div className="mt-4 flex flex-col gap-2">
-        <Button variant="primary" onClick={() => attempt(saveBackup)}><Download aria-hidden size={20} /> Backup speichern</Button>
-        <Button onClick={() => input.current?.click()}><Upload aria-hidden size={20} /> Backup einlesen</Button>
-      </div>
+      <Stage className="mt-6 px-4 pt-5 pb-2">
+        <h2 className="text-[1.4375rem] leading-tight font-bold">Backup</h2>
+        <p className="mt-1.5 mb-4.5 text-[1.0625rem] text-muted">
+          {sessions ? `${sessions === 1 ? 'Deine Einheit liegt' : `Deine ${formatNumber(sessions)} Einheiten liegen`} nur auf diesem Gerät.` : 'Alle Daten liegen nur auf diesem Gerät.'} Löschst du die App oder die Browserdaten, sind sie weg. Speichere deshalb ab und zu eine Kopie als Datei.
+        </p>
+        <Button variant="primary" className="w-full" onClick={() => attempt(saveBackup)}>Backup speichern</Button>
+        <Button variant="quiet" className="mt-1 w-full justify-center" onClick={() => input.current?.click()}>Backup einlesen</Button>
+      </Stage>
       <input
         ref={input}
         type="file"

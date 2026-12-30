@@ -1,17 +1,18 @@
-import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
 import { useBack } from './hooks'
 
 const VARIANTS = {
-  primary: 'bg-yellow text-ink',
-  secondary: 'bg-raised text-chalk',
-  danger: 'bg-red text-on-red',
-  quiet: 'text-chalk underline decoration-line decoration-2 underline-offset-4',
+  primary: 'min-h-14.5 justify-center px-5 text-[1.1875rem] bg-key text-on-key',
+  secondary: 'min-h-13 justify-center px-5 text-[1.0625rem] bg-raised text-chalk',
+  danger: 'min-h-14.5 justify-center px-5 text-[1.1875rem] bg-red text-on-red',
+  /** Nur Text auf der Textkante */
+  quiet: 'min-h-13 text-left text-[1.0625rem]',
 }
 
 const buttonClass = (variant: keyof typeof VARIANTS, className: string) =>
-  `press inline-flex min-h-13 items-center justify-center gap-2 rounded-xl px-5 text-[1.0625rem] font-bold disabled:opacity-45 ${VARIANTS[variant]} ${className}`
+  `press inline-flex items-center gap-2 rounded-[0.8125rem] font-bold disabled:opacity-45 ${VARIANTS[variant]} ${className}`
 
 export function Button({
   variant = 'secondary',
@@ -57,13 +58,13 @@ export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: strin
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <main className="mx-auto max-w-[30rem] px-4 pt-safe pb-48">{children}</main>
+  return <main className="mx-auto max-w-[30rem] px-6 pt-safe pb-48">{children}</main>
 }
 
 export function PageTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <header className="mb-5 flex min-h-12 items-center justify-between gap-3">
-      <h1 className="title text-[1.75rem]">{children}</h1>
+    <header className="mb-4 flex min-h-12 items-center justify-between gap-3">
+      <h1 className="title min-w-0 text-[1.875rem] break-words">{children}</h1>
       {action}
     </header>
   )
@@ -72,8 +73,8 @@ export function PageTitle({ children, action }: { children: ReactNode; action?: 
 export function BackHeader({ title, subtitle, fallback }: { title: string; subtitle?: string; fallback: string }) {
   const back = useBack(fallback)
   return (
-    <header className="mb-5 flex items-center gap-1">
-      <button type="button" onClick={back} aria-label="Zurück" className="press -ml-3 grid size-12 shrink-0 place-items-center rounded-xl">
+    <header className="mb-5 flex items-center">
+      <button type="button" onClick={back} aria-label="Zurück" className="press -ml-4 grid size-12 shrink-0 place-items-center rounded-xl">
         <ChevronLeft aria-hidden size={28} />
       </button>
       <div className="min-w-0">
@@ -85,56 +86,103 @@ export function BackHeader({ title, subtitle, fallback }: { title: string; subti
 }
 
 export function SectionTitle({ children }: { children: ReactNode }) {
-  return <h2 className="mt-8 mb-3 text-lg font-bold">{children}</h2>
+  return <h2 className="mt-8 mb-2 text-lg font-bold">{children}</h2>
 }
 
-/** Zusammengehörige Zeilen auf einer Fläche. */
-export function List({ children }: { children: ReactNode }) {
-  return <ul className="divide-y divide-line/70 overflow-hidden rounded-2xl bg-mat">{children}</ul>
+/** Die eine hervorgehobene Fläche einer Seite: das, was jetzt dran ist. */
+export function Stage({ className = 'p-4', ...props }: React.HTMLAttributes<HTMLElement>) {
+  return <section className={`stage -mx-4 rounded-[1.125rem] ${className}`} {...props} />
+}
+
+/** Umschalter für die Pfeile zum Verschieben, damit sie nur beim Sortieren stören. */
+export function SortButton({ sorting, onToggle }: { sorting: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-pressed={sorting} onClick={onToggle} className="press min-h-12 shrink-0 text-[1.0625rem] font-semibold">
+      {sorting ? 'Fertig' : 'Sortieren'}
+    </button>
+  )
+}
+
+/** Zeile, die etwas Neues anlegt. */
+export function AddRow({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" className="press flex min-h-14 w-full items-center gap-2.5 text-left text-lg font-semibold" {...props}>
+      <Plus aria-hidden size={22} className="shrink-0" /> {children}
+    </button>
+  )
 }
 
 /** Zeile mit Schalter, die ganze Zeile ist antippbar. */
-export function SwitchRow({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="press group flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left"
+      className="press group flex min-h-15 w-full items-center justify-between gap-3 text-left text-[1.1875rem] font-semibold"
     >
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-snug font-bold">{label}</span>
-        <span className="block text-muted">{hint}</span>
-      </span>
-      <span aria-hidden className="relative h-8 w-14 shrink-0 rounded-full bg-muted transition-colors duration-150 group-aria-checked:bg-yellow">
-        <span className="absolute top-1 left-1 size-6 rounded-full bg-mat transition-transform duration-150 group-aria-checked:translate-x-6 group-aria-checked:bg-ink" />
+      {label}
+      <span aria-hidden className="relative h-8 w-13.5 shrink-0 rounded-full border-2 border-line transition-colors duration-150 group-aria-checked:border-chalk group-aria-checked:bg-chalk">
+        <span className="absolute top-0.75 left-0.75 size-5.5 rounded-full bg-line transition-transform duration-150 group-aria-checked:translate-x-5.5 group-aria-checked:bg-floor" />
       </span>
     </button>
   )
 }
 
 /** Zeile, die zu einer Unterseite führt. */
-export function LinkRow({ to, label, hint }: { to: string; label: string; hint: string }) {
+export function LinkRow({ to, label }: { to: string; label: string }) {
   return (
-    <Link to={to} className="press flex min-h-16 items-center gap-3 px-4 py-2">
-      <span className="min-w-0 flex-1">
-        <span className="block text-lg leading-snug font-bold">{label}</span>
-        <span className="block text-muted">{hint}</span>
-      </span>
-      <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
+    <Link to={to} className="press flex min-h-15 items-center justify-between gap-3 text-[1.1875rem] font-semibold">
+      {label}
+      <ChevronRight aria-hidden size={22} className="-mr-1.5 shrink-0 text-muted" />
     </Link>
   )
 }
 
-export function Segmented<T extends string>({
-  label, options, value, onChange,
-}: {
+/** Zeile, deren Inhalt erst beim Antippen aufklappt. Rechts steht schon das Wichtigste daraus. */
+export function Fold({ title, fact, open, onToggle, children }: { title: string; fact: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section>
+      <h2>
+        <button type="button" aria-expanded={open} onClick={onToggle} className="press flex min-h-13.5 w-full items-center gap-2 text-left text-lg">
+          <span className="shrink-0 font-semibold">{title}</span>
+          <span className="figures min-w-0 flex-1 truncate pl-2 text-right text-muted">{!open && fact}</span>
+          <ChevronDown aria-hidden size={20} className={`-mr-1 shrink-0 text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </h2>
+      {open && <div className="pb-5">{children}</div>}
+    </section>
+  )
+}
+
+interface ChoiceProps<T extends string> {
   label: string
   options: { value: T; label: string }[]
   value: T
   onChange: (value: T) => void
-}) {
+}
+
+/** Auswahl als Text, die gewählte ist unterstrichen. */
+export function Tabs<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
+  const name = useId()
+  return (
+    <fieldset className="flex">
+      <legend className="sr-only">{label}</legend>
+      {options.map((o) => (
+        <label
+          key={o.value}
+          className="group relative grid min-h-12 place-items-center pr-5.5 text-[1.0625rem] font-medium text-muted transition-colors duration-150 has-checked:font-bold has-checked:text-chalk"
+        >
+          <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
+          <span className="border-b-2 border-transparent py-0.5 group-has-checked:border-chalk group-has-focus-visible:outline-3 group-has-focus-visible:outline-offset-4 group-has-focus-visible:outline-chalk">{o.label}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
+export function Segmented<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
   const name = useId()
   return (
     <fieldset className="flex gap-1 rounded-xl bg-floor p-1">
@@ -142,7 +190,7 @@ export function Segmented<T extends string>({
       {options.map((o) => (
         <label
           key={o.value}
-          className="grid min-h-12 flex-1 place-items-center rounded-lg px-2 text-center font-semibold text-muted transition-colors duration-150 has-checked:bg-raised has-checked:text-chalk has-focus-visible:outline-3 has-focus-visible:outline-chalk"
+          className="relative grid min-h-12 flex-1 place-items-center rounded-lg px-2 text-center font-semibold text-muted transition-colors duration-150 has-checked:bg-raised has-checked:text-chalk has-focus-visible:outline-3 has-focus-visible:outline-chalk"
         >
           <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
           {o.label}
@@ -184,7 +232,7 @@ export function NumberField({
         enterKeyHint="done"
         autoComplete="off"
         aria-invalid={invalid}
-        className="figures h-14 w-full min-w-0 rounded-xl border-2 border-line bg-floor text-center text-2xl font-bold outline-none min-[380px]:text-[1.75rem] focus:border-accent aria-invalid:border-red-text"
+        className="figures h-14 w-full min-w-0 rounded-xl border-2 border-line bg-floor text-center text-2xl font-bold outline-none min-[380px]:text-[1.75rem] focus:border-chalk aria-invalid:border-red-text"
       />
       <StepButton direction={1} label={`${label} erhöhen`} onStep={onStep} />
     </div>
@@ -207,7 +255,7 @@ export function TextField({ label, ...props }: { label: string } & React.InputHT
       <input
         type="text"
         autoComplete="off"
-        className="h-13 w-full rounded-xl border-2 border-line bg-floor px-4 text-[1.0625rem] outline-none placeholder:text-muted focus:border-accent"
+        className="h-13 w-full rounded-xl border-2 border-line bg-floor px-4 text-[1.0625rem] outline-none placeholder:text-muted focus:border-chalk"
         {...props}
       />
     </label>
@@ -253,13 +301,13 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       ref={ref}
       className="sheet"
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
     >
       {open && (
         <div className="px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 id={titleId} className="title text-[1.375rem]">{title}</h2>
+            <h2 id={titleId} className="title min-w-0 text-[1.375rem] break-words">{title}</h2>
             <button type="button" onClick={onClose} aria-label="Schließen" className="press -mr-2 grid size-12 shrink-0 place-items-center rounded-xl">
               <X aria-hidden size={24} />
             </button>
@@ -271,11 +319,11 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   )
 }
 
-export function Empty({ title, children }: { title: string; children: ReactNode }) {
+export function Empty({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <div className="rounded-2xl bg-mat p-5">
-      <h2 className="title text-[1.375rem]">{title}</h2>
+    <Stage className={className}>
+      <h2 className="title text-2xl">{title}</h2>
       <div className="mt-2 text-muted">{children}</div>
-    </div>
+    </Stage>
   )
 }

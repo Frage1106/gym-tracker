@@ -7,7 +7,7 @@ export function WidgetNotice({ days }: { days: WidgetDays }) {
   const [, setSent] = useState(0)
   if (!isOutdated(days)) return null
   return (
-    <div className="mt-3 rounded-2xl bg-mat p-4">
+    <div className="mt-8">
       <p className="mb-3">Dein iPhone-Widget zeigt noch den alten Wochenplan.</p>
       <ButtonLink
         href={updateLink(days)}

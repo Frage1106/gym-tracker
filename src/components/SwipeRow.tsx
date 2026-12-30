@@ -22,9 +22,11 @@ const resist = (x: number, limit: number) => (Math.abs(x) <= limit ? x : Math.si
 
 /** Listenzeile: nach rechts wischen setzt oder entfernt den Favoriten, nach links zeigt den Knopf zum Löschen. */
 export function SwipeRow({
-  favorite, open, onOpenChange, onFavorite, onDelete, children,
+  favorite, stage, open, onOpenChange, onFavorite, onDelete, children,
 }: {
   favorite: boolean
+  /** Hervorgehoben, weil heute dran */
+  stage: boolean
   /** Der Knopf zum Löschen ist sichtbar */
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -112,7 +114,7 @@ export function SwipeRow({
   }
 
   return (
-    <li ref={row} className="group/swipe relative overflow-hidden">
+    <li ref={row} className={`group/swipe relative overflow-hidden ${stage ? 'stage -mx-4 my-1 rounded-[1.125rem]' : '-mx-6'}`}>
       <div
         aria-hidden
         className="invisible absolute inset-y-0 left-0 flex w-1/2 items-center bg-raised pl-6 text-muted transition-colors duration-150 group-data-armed/swipe:bg-yellow group-data-armed/swipe:text-ink group-data-[side=favorite]/swipe:visible"
@@ -128,7 +130,7 @@ export function SwipeRow({
       </button>
       <div
         ref={front}
-        className="relative flex touch-pan-y items-center bg-mat select-none [-webkit-touch-callout:none]"
+        className={`relative flex touch-pan-y items-center bg-floor select-none [-webkit-touch-callout:none] ${stage ? 'px-4' : 'px-6'}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

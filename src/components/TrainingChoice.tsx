@@ -1,21 +1,20 @@
-import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPlanDay } from '../db/actions'
 import type { PlanDay } from '../db/schema'
 import { attempt } from './Toast'
-import { Button, TextField } from './ui'
+import { AddRow, Button, TextField } from './ui'
 
 /** Auswahl aus den angelegten Trainings. */
 export function TrainingChoice({ planDays, onChoose }: { planDays: PlanDay[]; onChoose: (id: string) => void }) {
   return (
-    <div className="space-y-2">
+    <div>
       {planDays.map((p) => (
         <button
           key={p.id}
           type="button"
           onClick={() => onChoose(p.id)}
-          className="press min-h-14 w-full rounded-xl bg-raised px-4 text-left text-[1.0625rem] font-semibold break-words"
+          className="press block min-h-14 w-full text-left text-xl font-bold break-words"
         >
           {p.name}
         </button>
@@ -30,13 +29,7 @@ export function NewTraining({ startOpen = false }: { startOpen?: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(startOpen)
   const [name, setName] = useState('')
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="press flex min-h-14 w-full items-center gap-3 rounded-xl border-2 border-dashed border-line px-4 font-semibold">
-        <Plus aria-hidden size={22} /> Neuen Trainingsplan anlegen
-      </button>
-    )
-  }
+  if (!open) return <AddRow onClick={() => setOpen(true)}>Neuer Trainingsplan</AddRow>
   return (
     <form
       className="space-y-3 pt-1 text-chalk"

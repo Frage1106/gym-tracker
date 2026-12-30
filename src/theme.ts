@@ -1,7 +1,7 @@
 export type Theme = 'dark' | 'light'
 
 /** Muss zu den Farben in index.css und zum Startskript in index.html passen. */
-const BAR_COLOR: Record<Theme, string> = { dark: '#12151a', light: '#eceff3' }
+const BAR_COLOR: Record<Theme, string> = { dark: '#1f2123', light: '#ffffff' }
 
 export function getTheme(): Theme {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'

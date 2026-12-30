@@ -1,5 +1,5 @@
 import type { PlanDay, Session } from '../db/schema'
-import { mondayOf, weekdayOf, type DateKey } from './date'
+import { addDays, mondayOf, weekdayOf, type DateKey } from './date'
 
 export const isRunning = (s: Session) => s.start !== null && s.end === null
 
@@ -10,6 +10,15 @@ export const isTimerPending = (s: Session, today: DateKey) =>
 /** Training, das laut Wochenplan auf dem Tag liegt. */
 export function plannedFor(date: DateKey, planDays: PlanDay[]): PlanDay | null {
   return planDays.find((p) => p.weekdays.includes(weekdayOf(date))) ?? null
+}
+
+/** Das nächste Training nach dem Tag, spätestens eine Woche später. */
+export function nextPlanned(date: DateKey, planDays: PlanDay[]): { date: DateKey; plan: PlanDay } | null {
+  for (let i = 1; i <= 7; i++) {
+    const plan = plannedFor(addDays(date, i), planDays)
+    if (plan) return { date: addDays(date, i), plan }
+  }
+  return null
 }
 
 export type DayStatus = 'done' | 'running' | 'started' | 'planned' | 'missed' | 'rest'

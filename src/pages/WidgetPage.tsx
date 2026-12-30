@@ -25,7 +25,7 @@ export function WidgetPage() {
         Das Widget zeigt deinen Wochenplan auf dem Homescreen, der heutige Tag ist markiert. Zum Trainieren öffnest du Gym Tracker über das Symbol daneben, denn ein Tipp aufs Widget öffnet Scriptable.
       </p>
 
-      <ol className="mt-6 space-y-3">
+      <ol className="mt-7 space-y-8">
         <Step number={1} title="Scriptable installieren">
           <p className="mb-3">Eigene Widgets erlaubt Apple nur Apps aus dem App Store. Die kostenlose App Scriptable zeigt es deshalb für Gym Tracker an.</p>
           <ButtonLink href="https://apps.apple.com/app/scriptable/id1405459188" target="_blank" rel="noreferrer">Im App Store öffnen</ButtonLink>
@@ -50,7 +50,7 @@ export function WidgetPage() {
 
 function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   return (
-    <li className="rounded-2xl bg-mat p-4">
+    <li>
       <h2 className="mb-1.5 text-lg font-bold">{number}. {title}</h2>
       {children}
     </li>

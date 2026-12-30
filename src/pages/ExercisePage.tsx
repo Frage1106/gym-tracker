@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useParams } from 'react-router-dom'
 import { SetList } from '../components/SetList'
 import { WeightChart } from '../components/WeightChart'
-import { BackHeader, Page, SectionTitle } from '../components/ui'
+import { BackHeader, Page, SectionTitle, Stage } from '../components/ui'
 import { exerciseHistory } from '../db/actions'
 import { db } from '../db/schema'
 import { formatLong, fromDateKey } from '../logic/date'
@@ -24,26 +24,22 @@ export function ExercisePage() {
   return (
     <Page>
       <BackHeader title={data.exercise.name} subtitle={data.exercise.muscleGroup} fallback="/statistiken" />
-      {points.length > 0 && <WeightChart key={points.length} points={points} />}
+      {points.length > 0 && <Stage className="px-4 pt-3.5 pb-3"><WeightChart key={points.length} points={points} /></Stage>}
       {data.units.length === 0 ? (
         <p className="text-muted">Zu dieser Übung gibt es noch keine Sätze.</p>
       ) : (
         <>
           <SectionTitle>Alle Einheiten</SectionTitle>
-          <ul className="space-y-3">
+          <ul>
             {data.units.toReversed().map(({ session, sets }) => (
               <li key={session.id}>
-                <Link to={`/einheit/${session.id}`} className="press block rounded-2xl bg-mat px-4 py-3">
-                  <span className="block font-bold">{formatLong(session.date)} {fromDateKey(session.date).getFullYear()}</span>
-                  <span className="block text-muted">{session.planName}</span>
+                <Link to={`/einheit/${session.id}`} className="press block py-2.5">
+                  <span className="text-muted">{formatLong(session.date)} {fromDateKey(session.date).getFullYear()}, {session.planName}</span>
                   <SetList sets={sets} />
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-3 flex items-center gap-2 px-1 text-muted">
-            <span aria-hidden className="size-2 rounded-full bg-blue" /> Aufwärmsatz
-          </p>
         </>
       )}
     </Page>

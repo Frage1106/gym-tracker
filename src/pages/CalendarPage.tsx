@@ -1,10 +1,10 @@
 import { useSearchParams } from 'react-router-dom'
 import { useToday } from '../components/hooks'
 import { MonthView } from '../components/MonthView'
-import { Page, PageTitle, Segmented } from '../components/ui'
+import { Page, Tabs } from '../components/ui'
 import { WeekView } from '../components/WeekView'
 import { YearView } from '../components/YearView'
-import { isDateKey, type DateKey } from '../logic/date'
+import { addDays, isDateKey, mondayOf, type DateKey } from '../logic/date'
 
 const VIEWS = [
   { value: 'woche' as const, label: 'Woche' },
@@ -19,16 +19,17 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find((v) => v.value === params.get('ansicht'))?.value ?? 'woche'
   const wanted = params.get('tag')
-  const date = isDateKey(wanted) && wanted < today ? wanted : today
-  const show = (next: View, day: DateKey) => setParams({ ansicht: next, ...(day < today && { tag: day }) }, { replace: true })
-  const props = { today, date, onDate: (day: DateKey) => show(view, day) }
+  // Bis zum Ende dieser Woche, so weit steht der Wochenplan fest.
+  const date = isDateKey(wanted) && wanted <= addDays(mondayOf(today), 6) ? wanted : today
+  const show = (next: View, day: DateKey) => setParams({ ansicht: next, ...(day !== today && { tag: day }) }, { replace: true })
+  const props = {
+    today, date,
+    onDate: (day: DateKey) => show(view, day),
+    tabs: <Tabs label="Ansicht" options={VIEWS} value={view} onChange={(v) => show(v, date)} />,
+  }
 
   return (
     <Page>
-      <PageTitle>Kalender</PageTitle>
-      <div className="mb-5 rounded-xl border border-line/70">
-        <Segmented label="Ansicht" options={VIEWS} value={view} onChange={(v) => show(v, date)} />
-      </div>
       {view === 'woche' && <WeekView {...props} />}
       {view === 'monat' && <MonthView {...props} />}
       {view === 'jahr' && <YearView {...props} onMonth={(month) => show('monat', month)} />}

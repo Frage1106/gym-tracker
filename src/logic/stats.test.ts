@@ -3,7 +3,6 @@ import type { Session, SetEntry, SetType } from '../db/schema'
 import {
   bucketsOf, exerciseStats, improvements, inPeriod, longestStreak, periodOf, previousPeriod, records, sessionsPerWeek, totalsOf, weekdayCounts,
 } from './stats'
-import { barTicks } from './ticks'
 
 let n = 0
 const session = (id: string, date: string, durationSec: number | null = 3600, planName = 'Push'): Session => ({
@@ -111,17 +110,4 @@ describe('Statistik', () => {
     // Weniger als eine Woche ergibt keinen Schnitt
     expect(sessionsPerWeek(2, { start: '2026-12-01', end: '2026-12-31' }, '2026-12-28', today)).toBeNull()
   })
-})
-
-it('Balkenachse beginnt bei 0, hat runde Schritte und höchstens fünf Werte', () => {
-  expect(barTicks(3)).toEqual([0, 1, 2, 3])
-  expect(barTicks(18)).toEqual([0, 5, 10, 15, 20])
-  expect(barTicks(52_400)).toEqual([0, 20_000, 40_000, 60_000])
-  expect(barTicks(0)).toEqual([0, 1])
-  expect(barTicks(100, [15, 30, 60])).toEqual([0, 30, 60, 90, 120])
-  for (const max of [1, 7, 45, 999, 12_345, 1_234_567]) {
-    const t = barTicks(max)
-    expect(t.at(-1)!).toBeGreaterThanOrEqual(max)
-    expect(t.length).toBeLessThanOrEqual(5)
-  }
 })

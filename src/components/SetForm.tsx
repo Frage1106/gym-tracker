@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { SetType } from '../db/schema'
 import { parseReps, parseWeight, weightToInput } from '../logic/format'
 import { Button, NumberField, Segmented } from './ui'
@@ -17,7 +17,7 @@ export interface SetTexts {
 }
 
 export function SetForm({
-  type, onTypeChange, initial, onEdit, submitLabel, onSubmit,
+  type, onTypeChange, initial, onEdit, submitLabel, onSubmit, children,
 }: {
   type: SetType
   onTypeChange: (type: SetType) => void
@@ -26,6 +26,8 @@ export function SetForm({
   onEdit?: (texts: SetTexts) => void
   submitLabel: string
   onSubmit: (weight: number, reps: number) => Promise<unknown>
+  /** Weitere Felder vor dem Knopf */
+  children?: ReactNode
 }) {
   const [texts, setTexts] = useState(initial)
   const [error, setError] = useState<{ field: keyof SetTexts; text: string } | null>(null)
@@ -89,6 +91,7 @@ export function SetForm({
         onChange={(reps) => edit({ reps })}
         onStep={(d) => edit({ reps: String(Math.min(999, Math.max(1, (parseReps(texts.reps) ?? 0) + d))) })}
       />
+      {children}
       <p role="alert" className="text-red-text empty:hidden">{error?.text}</p>
       <Button type="submit" variant="primary" disabled={busy} className="w-full">{submitLabel}</Button>
     </form>

@@ -1,14 +1,12 @@
-import { ChartColumn, Check, CirclePlus, Ellipsis, NotebookText, Star } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { Check, ChevronRight, Ellipsis, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
 import type { ExerciseDraft, SetTexts } from '../db/draft'
 import { updateSet } from '../db/actions'
 import type { SetEntry } from '../db/schema'
 import { formatNumber, parseReps, parseWeight, weightToInput } from '../logic/format'
-import type { SetRow } from '../logic/rows'
+import { hasOpenSets, shortInfo, type SetRow } from '../logic/rows'
 import { setTypeLabel } from './SetForm'
 import { attempt, showMessage } from './Toast'
-
-export type InfoKind = 'last' | 'chart' | 'best'
 
 /** Werte einer Reihe als Text: gespeichert, sonst getippt, sonst vom letzten Mal */
 export function rowTexts(row: SetRow, draft: ExerciseDraft): Required<SetTexts> {
@@ -21,88 +19,110 @@ export function rowTexts(row: SetRow, draft: ExerciseDraft): Required<SetTexts> 
   }
 }
 
+const COLUMNS = 'grid grid-cols-[2.875rem_5.125rem_3.75rem_minmax(0,1fr)] items-center'
+
+/** Eine Übung der Einheit: aufgeklappt mit allen Sätzen auf der hervorgehobenen Fläche, sonst eine Zeile. */
 export function ExerciseCard({
-  id, name, rows, draft, compare, readOnly, onTexts, onCheck, onUncheck, onAdd, onMenu, onSetMenu, onInfo,
+  id, name, rows, draft, open, past, readOnly, onToggle, onTexts, onCheck, onUncheck, onAdd, onMenu, onSetMenu, onHistory,
 }: {
   id: string
   name: string
   rows: SetRow[]
   draft: ExerciseDraft
-  /** Zeigt den Wert vom letzten Mal, sobald der aktuelle davon abweicht */
-  compare: boolean
+  open: boolean
+  /** Frühere Einheit: zugeklappt stehen alle Sätze da, aufgeklappt gibt es keinen Vergleich */
+  past: boolean
   readOnly: boolean
+  onToggle: () => void
   onTexts: (position: number, change: SetTexts) => void
   onCheck: (row: SetRow, values: { weight: number; reps: number; note: string }) => Promise<unknown>
   onUncheck: ((entry: SetEntry, row: SetRow) => Promise<unknown>) | null
   onAdd: () => void
-  onMenu: () => void
+  /** null, wenn es zu dieser Übung nichts weiter gibt */
+  onMenu: (() => void) | null
   onSetMenu: (position: number) => void
-  onInfo: (kind: InfoKind) => void
+  onHistory: () => void
 }) {
-  const mixed = rows.some((r) => r.type === 'warmup')
+  const done = rows.some((r) => r.logged) && !hasOpenSets(rows)
+  const warmups = rows.filter((r) => r.type === 'warmup').length
+  const work = rows.filter((r) => r.type === 'work')
   return (
-    <section id={`uebung-${id}`} aria-label={name} className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px))] rounded-2xl bg-mat px-4">
-      <header className="flex items-center gap-2 py-1.5">
-        <h2 className="min-w-0 flex-1 text-xl leading-snug font-bold break-words">{name}</h2>
-        <MoreButton label={`${name}: weitere Möglichkeiten`} onClick={onMenu} />
+    <section
+      id={`uebung-${id}`}
+      aria-label={name}
+      className={`-mx-4 scroll-mt-[calc(4.5rem+env(safe-area-inset-top,0px))] scroll-mb-[calc(6rem+env(safe-area-inset-bottom,0px))] px-4 ${open ? 'stage my-1.5 rounded-[1.125rem] pt-2 pb-1' : ''}`}
+    >
+      <header className="flex items-center gap-2">
+        <h2 className="min-w-0 flex-1">
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={onToggle}
+            className={`press flex w-full items-center gap-2.5 text-left ${open ? 'min-h-12 text-[1.4375rem] leading-tight font-bold' : 'min-h-13 py-1.5 text-[1.1875rem] leading-snug font-semibold'}`}
+          >
+            {!open && !past && done && <Check aria-label="Fertig:" size={22} strokeWidth={3.5} className="shrink-0 text-green" />}
+            <span className="min-w-0 flex-1 break-words">
+              {name}
+              {!open && past && (
+                <span className="figures mt-0.5 flex flex-wrap gap-x-4 text-base font-normal text-muted">
+                  {work.map((r) => r.logged && <span key={r.position}>{formatNumber(r.logged.weight)} × {r.logged.reps}</span>)}
+                  {work.length === 0 && 'Nur aufgewärmt'}
+                </span>
+              )}
+            </span>
+            {!open && (past
+              ? <ChevronRight aria-hidden size={22} className="-mr-1.5 shrink-0 text-muted" />
+              : <span className="figures shrink-0 text-base font-normal text-muted">{shortInfo(rows, work.map((r) => parseWeight(rowTexts(r, draft).weight)))}</span>)}
+          </button>
+        </h2>
+        {open && onMenu && (
+          <button type="button" aria-label={`${name}: weitere Möglichkeiten`} aria-haspopup="dialog" onClick={onMenu} className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-xl">
+            <Ellipsis aria-hidden size={24} />
+          </button>
+        )}
       </header>
-      <ul>
-        {rows.map((row, i) => (
-          <li key={row.position} className="border-t border-line/70">
-            {mixed && row.type !== rows[i - 1]?.type && (
-              <p className={`pt-2 text-sm font-semibold ${row.type === 'warmup' ? 'text-blue' : 'text-muted'}`}>
-                {row.type === 'warmup' ? 'Aufwärmsätze' : 'Arbeitssätze'}
-              </p>
-            )}
-            <Row
-              row={row}
-              texts={rowTexts(row, draft)}
-              typed={row.logged ? {} : draft.texts?.[row.position] ?? {}}
-              compare={compare}
-              readOnly={readOnly}
-              onTexts={(change) => onTexts(row.position, change)}
-              onCheck={(values) => onCheck(row, values)}
-              onUncheck={onUncheck && ((entry) => onUncheck(entry, row))}
-              onMenu={() => onSetMenu(row.position)}
-            />
-          </li>
-        ))}
-      </ul>
-      <footer className="flex items-center border-t border-line/70 py-1 text-accent">
-        <button type="button" onClick={onAdd} disabled={readOnly} className="press flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left font-semibold disabled:opacity-45">
-          <CirclePlus aria-hidden size={22} className="shrink-0" /> Satz hinzufügen
-        </button>
-        <IconButton label={`${name}: letzte Einheiten`} onClick={() => onInfo('last')}><NotebookText aria-hidden size={22} /></IconButton>
-        <IconButton label={`${name}: Gewichtsverlauf`} onClick={() => onInfo('chart')}><ChartColumn aria-hidden size={22} /></IconButton>
-        <IconButton label={`${name}: Bestwerte`} onClick={() => onInfo('best')}><Star aria-hidden size={22} className="fill-current" /></IconButton>
-      </footer>
+      {open && (
+        <>
+          <div aria-hidden className={`${COLUMNS} text-sm text-muted`}>
+            <span>Satz</span><span>kg</span><span>Wdh.</span><span className="text-right">{past ? 'Notiz' : 'Letztes Mal'}</span>
+          </div>
+          <ul>
+            {rows.map((row) => (
+              <li key={row.position}>
+                <Row
+                  row={row}
+                  mark={row.type === 'work' ? String(row.number) : warmups > 1 ? `A${row.number}` : 'A'}
+                  texts={rowTexts(row, draft)}
+                  typed={row.logged ? {} : draft.texts?.[row.position] ?? {}}
+                  readOnly={readOnly}
+                  onTexts={(change) => onTexts(row.position, change)}
+                  onCheck={(values) => onCheck(row, values)}
+                  onUncheck={onUncheck && ((entry) => onUncheck(entry, row))}
+                  onMenu={() => onSetMenu(row.position)}
+                />
+              </li>
+            ))}
+          </ul>
+          <footer className="mt-0.5 flex items-center justify-between font-semibold">
+            <button type="button" onClick={onAdd} disabled={readOnly} aria-label="Satz hinzufügen" className="press flex min-h-12 items-center gap-2 pr-4 disabled:opacity-45">
+              <Plus aria-hidden size={20} /> Satz
+            </button>
+            <button type="button" onClick={onHistory} aria-haspopup="dialog" aria-label={`${name}: Verlauf`} className="press min-h-12 pl-4">Verlauf</button>
+          </footer>
+        </>
+      )}
     </section>
   )
 }
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} aria-haspopup="dialog" onClick={onClick} className="press grid size-12 shrink-0 place-items-center rounded-xl last:-mr-3">
-      {children}
-    </button>
-  )
-}
-
-function MoreButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" aria-label={label} aria-haspopup="dialog" onClick={onClick} disabled={disabled} className="press -mr-3 grid size-12 shrink-0 place-items-center justify-self-end rounded-xl text-accent disabled:opacity-45">
-      <Ellipsis aria-hidden size={24} />
-    </button>
-  )
-}
-
 function Row({
-  row, texts, typed, compare, readOnly, onTexts, onCheck, onUncheck, onMenu,
+  row, mark, texts, typed, readOnly, onTexts, onCheck, onUncheck, onMenu,
 }: {
   row: SetRow
+  /** Nummer des Satzes, „A“ beim Aufwärmen */
+  mark: string
   texts: Required<SetTexts>
   typed: SetTexts
-  compare: boolean
   readOnly: boolean
   onTexts: (change: SetTexts) => void
   onCheck: (values: { weight: number; reps: number; note: string }) => Promise<unknown>
@@ -112,23 +132,23 @@ function Row({
   const { logged, previous } = row
   // Beim Ändern gespeicherter Sätze: der Text darf kurz leer oder unvollständig sein.
   const [local, setLocal] = useState<SetTexts>({})
-  const [invalid, setInvalid] = useState<keyof SetTexts | null>(null)
+  const [invalid, setInvalid] = useState<'weight' | 'reps' | null>(null)
   const busy = useRef(false)
   const weightRef = useRef<HTMLInputElement>(null)
   const repsRef = useRef<HTMLInputElement>(null)
   const shown = logged ? { ...texts, ...local } : texts
   const name = `${setTypeLabel(row.type)} ${row.number}`
 
-  const change = (field: keyof SetTexts, text: string) => {
+  const change = (field: 'weight' | 'reps', text: string) => {
     setInvalid(null)
     if (!logged) return onTexts({ [field]: text })
     setLocal((l) => ({ ...l, [field]: text }))
-    const value = field === 'note' ? text : field === 'weight' ? parseWeight(text) : parseReps(text)
+    const value = field === 'weight' ? parseWeight(text) : parseReps(text)
     if (value !== null) void attempt(() => updateSet(logged.id, { [field]: value }))
   }
-  const leave = (field: keyof SetTexts) => {
+  const leave = (field: 'weight' | 'reps') => {
     if (logged) setLocal(({ [field]: _, ...rest }) => rest)
-    else if (field !== 'note' && typed[field]?.trim() === '') onTexts({ [field]: undefined }) // zurück zum Wert vom letzten Mal
+    else if (typed[field]?.trim() === '') onTexts({ [field]: undefined }) // zurück zum Wert vom letzten Mal
   }
 
   const toggle = async () => {
@@ -153,59 +173,55 @@ function Row({
     busy.current = false
   }
 
-  const label = (text: string, now: number | null, before: number | undefined) =>
-    compare && before !== undefined && now !== null && now !== before ? `zuletzt ${formatNumber(before)}` : text
-  const field = (key: keyof SetTexts) => ({
+  const field = (key: 'weight' | 'reps') => ({
     value: shown[key],
     disabled: readOnly,
+    placeholder: '–',
     'aria-invalid': invalid === key,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => change(key, e.target.value),
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => e.target.select(),
     onBlur: () => leave(key),
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => e.key === 'Enter' && e.currentTarget.blur(),
     enterKeyHint: 'done' as const,
     autoComplete: 'off',
+    className: `figures -ml-1.5 h-12 min-w-0 rounded-lg bg-transparent pl-1.5 font-semibold outline-none placeholder:text-muted focus:bg-raised aria-invalid:text-red-text ${shown[key].length > 5 ? 'text-xl' : 'text-[1.5625rem]'}`,
   })
-  const number = (key: 'weight' | 'reps') =>
-    `figures h-8 w-full min-w-0 rounded-md bg-transparent text-xl font-bold outline-none placeholder:text-muted focus:bg-raised aria-invalid:text-red-text ${logged || typed[key] !== undefined ? 'text-chalk' : 'text-muted'}`
 
+  const before = previous && `${formatNumber(previous.weight)} × ${previous.reps}`
+  // Zweite Zeile: eigene Notiz, sonst die vom letzten Mal
+  const note = shown.note || (!logged && previous?.note) || (row.type === 'warmup' ? 'Aufwärmen' : '')
   return (
-    <div className="grid grid-cols-[3rem_4.5rem_4rem_1fr_3rem] items-center py-2 min-[380px]:grid-cols-[3rem_5.25rem_4.75rem_1fr_3rem]">
+    <div className={`${COLUMNS} min-h-13`}>
       <button
         type="button"
         onClick={toggle}
         disabled={readOnly || (logged !== null && !onUncheck)}
         aria-pressed={logged !== null}
         aria-label={`${name} abhaken`}
-        className="press -ml-2.5 grid size-12 place-items-center rounded-full"
+        className="press -ml-1.75 flex h-13 w-12 items-center pl-1.75"
       >
         <span
-          className={`figures grid size-8 place-items-center rounded-full border-2 text-[0.9375rem] font-bold transition-colors duration-150 ${
-            logged ? 'border-green bg-green text-on-green' : row.type === 'warmup' ? 'border-blue text-blue' : 'border-muted text-muted'
+          className={`figures grid size-8.5 place-items-center rounded-full border-2 font-bold transition-colors duration-150 ${
+            logged ? 'border-green bg-green text-on-green' : `border-chalk ${row.type === 'warmup' ? 'border-dashed' : ''}`
           }`}
         >
-          {logged ? <Check aria-hidden size={18} strokeWidth={3.5} /> : row.number}
+          {logged ? <Check aria-hidden size={20} strokeWidth={3.5} /> : mark}
         </span>
       </button>
-      <label className="min-w-0 pr-2">
-        <span className="block truncate text-sm text-muted [font-stretch:88%]">{label('Gewicht', parseWeight(shown.weight), previous?.weight)}</span>
-        <input ref={weightRef} inputMode="decimal" placeholder="–" aria-label={`${name}: Gewicht in kg`} onFocus={(e) => e.target.select()} className={number('weight')} {...field('weight')} />
-      </label>
-      <label className="min-w-0 pr-2">
-        <span className="block truncate text-sm text-muted [font-stretch:88%]">{label('Wdh.', parseReps(shown.reps), previous?.reps)}</span>
-        <input ref={repsRef} inputMode="numeric" placeholder="–" aria-label={`${name}: Wiederholungen`} onFocus={(e) => e.target.select()} className={number('reps')} {...field('reps')} />
-      </label>
-      <label className="min-w-0">
-        <span className="block truncate text-sm text-muted [font-stretch:88%]">Notizen</span>
-        <input
-          type="text"
-          maxLength={200}
-          placeholder={previous?.note}
-          aria-label={`${name}: Notiz`}
-          className="h-8 w-full min-w-0 rounded-md bg-transparent text-base text-ellipsis outline-none placeholder:text-muted focus:bg-raised"
-          {...field('note')}
-        />
-      </label>
-      <MoreButton label={`${name}: weitere Möglichkeiten`} onClick={onMenu} disabled={readOnly} />
+      <input ref={weightRef} inputMode="decimal" aria-label={`${name}: Gewicht in kg`} style={{ width: '4.875rem' }} {...field('weight')} />
+      <input ref={repsRef} inputMode="numeric" aria-label={`${name}: Wiederholungen`} style={{ width: '3.5rem' }} {...field('reps')} />
+      <button
+        type="button"
+        onClick={onMenu}
+        disabled={readOnly}
+        aria-haspopup="dialog"
+        aria-label={`${name}: ${before ? `letztes Mal ${before}, ` : ''}${note ? `${note}, ` : ''}Notiz und mehr`}
+        className="press flex min-h-13 min-w-0 flex-col items-end justify-center text-right leading-tight text-muted"
+      >
+        {before && <span className="figures whitespace-nowrap">{before}</span>}
+        {note && <span className={`max-w-full truncate ${before ? 'text-[0.8125rem]' : ''} ${shown.note ? 'text-chalk' : ''}`}>{note}</span>}
+        {!before && !note && <Ellipsis aria-hidden size={22} />}
+      </button>
     </div>
   )
 }

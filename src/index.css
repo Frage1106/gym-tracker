@@ -8,21 +8,26 @@
   src: url('@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2') format('woff2');
 }
 
-/* Farben nach Wettkampf-Hantelscheiben: Gelb = jetzt dran, Grün = erledigt, Blau = Aufwärmen, Rot = beenden */
+/*
+ * Farben aus dem App-Symbol: dunkler Gummi und heller Stahl. Grün = erledigt, Rot = löschen, Gelb nur für Favoriten.
+ * Auf jeder Seite ist nur hervorgehoben, was jetzt dran ist: Diese Fläche (.stage) kehrt die Farben für ihren ganzen Inhalt um.
+ */
 @theme {
   --color-*: initial;
-  --color-floor: #12151a;
-  --color-mat: #1c2028;
-  --color-raised: #2a303b;
-  --color-line: #3c4452;
-  --color-chalk: #f5f3ed;
-  --color-muted: #adb4bf;
+  --color-floor: #1f2123;
+  --color-mat: #282b2e; /* Fenster von unten, ruhige Felder */
+  --color-raised: #383c41;
+  --color-line: #70767c;
+  --color-chalk: #f3f5f6;
+  --color-muted: #a9afb5;
+  --color-key: #e3e6e9; /* der wichtigste Knopf */
+  --color-on-key: #191b1d;
+  --color-dock: #18191b;
   --color-yellow: #ffcb2e;
   --color-ink: #1b1600;
-  --color-accent: #ffcb2e; /* Gelb als Schrift oder Linie */
-  --color-green: #55c98a;
-  --color-on-green: #06180d;
-  --color-blue: #7ab5ff;
+  --color-star: #ffcb2e;
+  --color-green: #63d397;
+  --color-on-green: #08180f;
   --color-red: #d8372b;
   --color-on-red: #ffffff;
   --color-red-text: #ff9187;
@@ -32,19 +37,44 @@
 
 @layer base {
   html[data-theme='light'] {
+    --color-floor: #ffffff;
+    --color-mat: #f1f3f4;
+    --color-dock: #f1f3f4;
+  }
+  html[data-theme='light'], html:not([data-theme='light']) .stage {
     color-scheme: light;
-    --color-floor: #eceff3;
-    --color-mat: #ffffff;
-    --color-raised: #d9dfe7;
-    --color-line: #a9b2bf;
-    --color-chalk: #14181e;
-    --color-muted: #4f5866;
-    --color-accent: #855b00;
-    --color-green: #18774a;
+    --color-raised: #dfe2e5;
+    --color-line: #868c92;
+    --color-chalk: #191b1d;
+    --color-muted: #50565c;
+    --color-key: #1f2123;
+    --color-on-key: #ffffff;
+    --color-star: #8f6500;
+    --color-green: #1a7648;
     --color-on-green: #ffffff;
-    --color-blue: #1f66c1;
     --color-red: #c92a1f;
     --color-red-text: #b3261e;
+  }
+  html:not([data-theme='light']) .stage {
+    --color-floor: #e3e6e9;
+    --color-mat: #d6dade;
+    --color-raised: #cbd0d5;
+  }
+  html[data-theme='light'] .stage {
+    color-scheme: dark;
+    --color-floor: #1f2123;
+    --color-mat: #282b2e;
+    --color-raised: #383c41;
+    --color-line: #70767c;
+    --color-chalk: #f3f5f6;
+    --color-muted: #adb3b9;
+    --color-key: #f3f5f6;
+    --color-on-key: #191b1d;
+    --color-star: #ffcb2e;
+    --color-green: #63d397;
+    --color-on-green: #08180f;
+    --color-red: #d8372b;
+    --color-red-text: #ff9187;
   }
   /* Uhrzeit und Akku zeigt iOS in der installierten App immer weiß an: dahinter bleibt es dunkel. */
   html[data-theme='light'] body::before {
@@ -53,7 +83,7 @@
     inset: 0 0 auto;
     z-index: 20;
     height: env(safe-area-inset-top, 0px);
-    background: #12151a;
+    background: #1f2123;
   }
   html {
     color-scheme: dark;
@@ -101,20 +131,48 @@
   hyphens: auto;
   hyphenate-limit-chars: 8 3 3;
 }
-/* Schmale, kräftige Ziffern für alles, was man aus einem Meter Abstand lesen soll */
 @utility figures {
-  font-stretch: 82%;
   font-variant-numeric: tabular-nums;
 }
+/* Breite Überschriften wie die Prägung auf einer Hantel */
 @utility title {
-  font-stretch: 88%;
-  font-weight: 800;
+  font-stretch: 112%;
+  font-weight: 700;
   letter-spacing: -0.01em;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 @utility press {
   transition: transform 120ms var(--ease-out), background-color 120ms, opacity 120ms;
   &:active:not(:disabled) { transform: scale(0.975); }
+}
+/* Die eine hervorgehobene Fläche. Sie ragt über die Textkante hinaus, ihr Text steht auf derselben Kante wie der übrige. */
+@utility stage {
+  background: var(--color-floor);
+  color: var(--color-chalk);
+  --ground: var(--color-floor);
+}
+/* Lasche am gewählten Tag, die ohne Naht in die Fläche darunter übergeht */
+@utility stage-tab {
+  --r: var(--curve, 0.875rem);
+  position: relative;
+  border-radius: var(--r) var(--r) 0 0;
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    width: calc(var(--r) + 1px);
+    height: calc(var(--r) + 1px);
+    pointer-events: none;
+  }
+  &::before {
+    right: calc(100% - 1px);
+    background: radial-gradient(circle at 0 0, transparent calc(var(--r) - 0.5px), var(--color-floor) calc(var(--r) + 0.2px));
+  }
+  &::after {
+    left: calc(100% - 1px);
+    background: radial-gradient(circle at 100% 0, transparent calc(var(--r) - 0.5px), var(--color-floor) calc(var(--r) + 0.2px));
+  }
+  &[data-edge='first']::before, &[data-edge='last']::after { display: none; }
 }
 @utility pt-safe { padding-top: calc(1rem + env(safe-area-inset-top, 0px)); }
 @utility pb-safe { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
@@ -129,6 +187,7 @@ dialog.sheet {
   max-height: var(--sheet-max);
   overflow-y: auto;
   overscroll-behavior: contain;
+  --ground: var(--color-mat); /* worauf Diagramme liegen */
   background: var(--color-mat);
   color: inherit;
   border-radius: 1.25rem 1.25rem 0 0;

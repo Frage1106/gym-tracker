@@ -1,4 +1,3 @@
-import { ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { setTimes, updateSession, type SessionRef } from '../db/actions'
 import type { Session } from '../db/schema'
@@ -9,17 +8,17 @@ import { DurationSheet } from './DurationSheet'
 import { attempt } from './Toast'
 import { Button, Sheet } from './ui'
 
-type Open = 'times' | 'duration' | 'note' | null
-
-/** Kopfkarte einer Einheit: Name, Zeiten, Körpergewicht und Notizen. */
-export function SessionInfo({ name, at, session, today, readOnly }: {
-  name: string
+/** Zeiten, Körpergewicht und Notiz einer Einheit. */
+export function SessionInfoSheet({ open: shown, title, at, session, today, readOnly, onClose }: {
+  open: boolean
+  title: string
   at: SessionRef
   session: Session | null
   today: DateKey
   readOnly: boolean
+  onClose: () => void
 }) {
-  const [open, setOpen] = useState<Open>(null)
+  const [open, setOpen] = useState<'times' | 'duration' | null>(null)
   const { date } = at
   const running = session !== null && isRunning(session)
   // Vor dem ersten Start ergeben sich die Zeiten aus dem Timer.
@@ -28,25 +27,21 @@ export function SessionInfo({ name, at, session, today, readOnly }: {
   const moment = (ms: number | null) => {
     if (ms === null) return '–'
     const key = toDateKey(new Date(ms))
-    return `${WEEKDAYS_SHORT[weekdayOf(key) - 1]}. ${formatDay(key, today)}, ${formatTime(ms)}`
+    return key === date ? `${formatTime(ms)} Uhr` : `${WEEKDAYS_SHORT[weekdayOf(key) - 1]}. ${formatDay(key, today)}, ${formatTime(ms)}`
   }
 
   return (
     <>
-      <section aria-label="Angaben zur Einheit" className="divide-y divide-line/70 rounded-2xl bg-mat px-4">
-        <h1 className="title py-4 text-[1.625rem] break-words">{name}</h1>
-        <InfoButton label="Startzeit" value={moment(session?.start ?? null)} disabled={fixed} onClick={() => setOpen('times')} />
-        <InfoButton label="Endzeit" value={moment(session?.end ?? null)} disabled={fixed || running} onClick={() => setOpen('times')} />
+      <Sheet open={shown} onClose={onClose} title={title}>
+        <BodyWeight value={session?.bodyweight ?? null} disabled={readOnly} onSave={(bodyweight) => save({ bodyweight })} />
+        <InfoButton label="Start" value={moment(session?.start ?? null)} disabled={fixed} onClick={() => setOpen('times')} />
+        <InfoButton label="Ende" value={moment(session?.end ?? null)} disabled={fixed || running} onClick={() => setOpen('times')} />
         {!running && !fixed && (
           <InfoButton label="Dauer" value={session?.durationSec == null ? '–' : formatDuration(session.durationSec)} onClick={() => setOpen('duration')} />
         )}
-        <BodyWeight value={session?.bodyweight ?? null} disabled={readOnly} onSave={(bodyweight) => save({ bodyweight })} />
-        <button type="button" disabled={readOnly} onClick={() => setOpen('note')} aria-haspopup="dialog" className="press flex min-h-14 w-full items-center gap-3 py-2 text-left">
-          <span className={`min-w-0 flex-1 ${session?.note ? 'line-clamp-3 whitespace-pre-line' : 'font-semibold text-muted'}`}>{session?.note || 'Notizen'}</span>
-          <ChevronRight aria-hidden size={22} className="shrink-0 text-muted" />
-        </button>
-      </section>
-
+        <Note initial={session?.note ?? ''} disabled={readOnly} onSave={(note) => save({ note })} />
+        <Button variant="primary" className="mt-5 w-full" onClick={onClose}>Fertig</Button>
+      </Sheet>
       <Sheet open={open === 'times'} onClose={() => setOpen(null)} title={running ? 'Startzeit' : 'Start und Ende'}>
         <Times
           date={date}
@@ -64,17 +59,13 @@ export function SessionInfo({ name, at, session, today, readOnly }: {
         initialSec={session?.durationSec ?? null}
         onSave={(minutes) => updateSession(at, { durationSec: minutes * 60 })}
       />
-      <Sheet open={open === 'note'} onClose={() => setOpen(null)} title="Notizen">
-        <Note initial={session?.note ?? ''} onSave={(note) => save({ note })} />
-        <Button variant="primary" className="mt-4 w-full" onClick={() => setOpen(null)}>Fertig</Button>
-      </Sheet>
     </>
   )
 }
 
 function InfoButton({ label, value, disabled = false, onClick }: { label: string; value: ReactNode; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} aria-haspopup="dialog" className="press flex min-h-14 w-full items-center justify-between gap-3 text-left">
+    <button type="button" disabled={disabled} onClick={onClick} aria-haspopup="dialog" className="press flex min-h-14 w-full items-center justify-between gap-3 text-left text-[1.0625rem]">
       <span className="font-semibold">{label}</span>
       <span className="figures text-right text-lg text-muted">{value}</span>
     </button>
@@ -85,7 +76,7 @@ function InfoButton({ label, value, disabled = false, onClick }: { label: string
 function BodyWeight({ value, disabled, onSave }: { value: number | null; disabled: boolean; onSave: (kg: number | null) => void }) {
   const [text, setText] = useState<string | null>(null)
   return (
-    <label className="flex min-h-14 items-center justify-between gap-3">
+    <label className="flex min-h-14 items-center justify-between gap-3 text-[1.0625rem]">
       <span className="font-semibold">Körpergewicht</span>
       <span className="figures flex items-center gap-1.5 text-lg text-muted">
         <input
@@ -95,7 +86,7 @@ function BodyWeight({ value, disabled, onSave }: { value: number | null; disable
           enterKeyHint="done"
           autoComplete="off"
           placeholder="–"
-          className="h-10 w-20 rounded-md bg-transparent text-right text-lg text-chalk outline-none placeholder:text-muted focus:bg-raised focus:px-2"
+          className="h-12 w-24 rounded-lg border-2 border-line bg-floor px-2.5 text-right text-xl font-semibold text-chalk outline-none placeholder:text-muted focus:border-chalk"
           onFocus={(e) => e.target.select()}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           onBlur={() => setText(null)}
@@ -112,20 +103,23 @@ function BodyWeight({ value, disabled, onSave }: { value: number | null; disable
 }
 
 /** Speichert beim Tippen, nicht erst beim Schließen: ein App-Wechsel darf nichts löschen. */
-function Note({ initial, onSave }: { initial: string; onSave: (note: string) => void }) {
+function Note({ initial, disabled, onSave }: { initial: string; disabled: boolean; onSave: (note: string) => void }) {
   const [text, setText] = useState(initial)
   return (
-    <textarea
-      aria-label="Notizen"
+    <label className="mt-2 block text-[1.0625rem]">
+      <span className="mb-1.5 block font-semibold">Notiz</span>
+      <textarea
       value={text}
+      disabled={disabled}
       onChange={(e) => {
         setText(e.target.value)
         onSave(e.target.value)
       }}
-      rows={5}
+      rows={3}
       maxLength={2000}
-      className="w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-accent"
-    />
+      className="block w-full rounded-xl border-2 border-line bg-floor px-4 py-3 outline-none focus:border-chalk"
+      />
+    </label>
   )
 }
 
@@ -168,7 +162,7 @@ function TimeField({ label, value, onChange }: { label: string; value: string; o
         required
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="figures h-14 w-40 rounded-xl border-2 border-line bg-floor px-3 text-center text-xl font-bold outline-none focus:border-accent"
+        className="figures h-14 w-40 rounded-xl border-2 border-line bg-floor px-3 text-center text-xl font-bold outline-none focus:border-chalk"
       />
     </label>
   )
