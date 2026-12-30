@@ -155,6 +155,7 @@ function Preview({ preview, onMuscle, onCancel, onImport }: {
             {problems.slice(0, MAX_PROBLEMS).map((p) => <li key={p.line} className="break-words">Zeile {p.line}: {p.reason}</li>)}
           </ul>
           {problems.length > MAX_PROBLEMS && <p className="mt-1">und {problems.length - MAX_PROBLEMS} weitere</p>}
+          {sessions.length > 0 && <p className="mt-2">Korrigier sie vor dem Import. In schon importierte Einheiten lassen sich fehlende Sätze nicht mehr nachimportieren.</p>}
         </div>
       )}
 

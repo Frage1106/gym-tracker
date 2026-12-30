@@ -177,6 +177,16 @@ describe('Sätze', () => {
     await unlogSet(id)
     expect(await findSession(MON, pull)).toMatchObject({ bodyweight: 81.5 })
   })
+  it('ohne Angaben verschwindet eine Einheit ohne Sätze wieder, außer sie ist als frühere geöffnet', async () => {
+    const { push } = await setup()
+    const at = { date: MON, planDayId: push }
+    await updateSession(at, { bodyweight: 80 })
+    const { id } = (await findSession(MON, push))!
+    await updateSession({ ...at, sessionId: id }, { bodyweight: null })
+    expect(await db.sessions.count()).toBe(1)
+    await updateSession(at, { note: '' })
+    expect(await db.sessions.count()).toBe(0)
+  })
   it('Notizen zu Satz und Einheit überstehen das Backup', async () => {
     const { push, bench } = await setup()
     await logSet({ ...work(TUE, push, bench), note: 'Griff eng' })

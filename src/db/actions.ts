@@ -179,9 +179,11 @@ export async function resumeTraining(id: string): Promise<void> {
 
 /** Angaben zur ganzen Einheit. Legt sie an, falls noch kein Satz eingetragen ist. */
 export async function updateSession(at: SessionRef, changes: Partial<Pick<Session, 'note' | 'bodyweight' | 'durationSec'>>): Promise<void> {
-  await db.transaction('rw', db.planDays, db.sessions, async () => {
+  await db.transaction('rw', db.planDays, db.sessions, db.setEntries, async () => {
     const session = await getOrCreateSession(at)
     await db.sessions.update(session.id, changes)
+    // Eine frühere Einheit ist gerade geöffnet und darf beim Leeren eines Feldes nicht verschwinden.
+    if (!at.sessionId) await deleteIfEmpty(session.id)
   })
 }
 
