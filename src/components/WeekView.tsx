@@ -57,7 +57,7 @@ export function WeekView({ today, date: shown, onDate, tabs }: { today: DateKey;
                 : isCurrent && status !== 'rest' ? STATUS_TEXT[status] : ''
               return (
                 <li key={date} className={date === today ? 'stage -mx-4 my-1 rounded-[1.125rem] px-4' : ''}>
-                  <button type="button" onClick={() => openDay(date, isCurrent)} className="press flex min-h-17 w-full items-center gap-3.5 py-2 text-left">
+                  <button type="button" onClick={() => openDay(date, isCurrent)} className="press-row flex min-h-17 w-full items-center gap-3.5 py-2 text-left">
                     <DayCircle date={date} status={status} />
                     <span className="min-w-0 flex-1">
                       <span className={`block text-[1.1875rem] leading-snug break-words ${names ? 'font-semibold' : 'text-muted'}`}>{names ?? 'Ruhetag'}</span>

@@ -11,7 +11,7 @@ export interface Paging {
 
 /** Der Zeitraum als Überschrift, daneben Pfeile zum Blättern, darunter die Auswahl der Ansicht. */
 export function PeriodHeader({ page, title, paging, tabs }: { page: string; title: string; paging: Paging | null; tabs: ReactNode }) {
-  const button = 'press grid size-12 place-items-center rounded-xl disabled:text-line'
+  const button = 'press grid size-12 place-items-center rounded-full disabled:text-line'
   return (
     <header className="mb-3">
       <div className="-mr-3.5 flex min-h-12 items-center justify-between gap-2">

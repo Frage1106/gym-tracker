@@ -63,7 +63,7 @@ function Editor({ plan, others, items }: { plan: PlanDay; others: PlanDay[]; ite
                 aria-pressed={on}
                 aria-label={WEEKDAYS[i]}
                 onClick={() => attempt(() => assignWeekday(i + 1, on ? null : plan.id))}
-                className="press min-h-12 rounded-xl bg-mat font-semibold text-muted aria-pressed:bg-chalk aria-pressed:font-bold aria-pressed:text-floor"
+                className="press min-h-12 rounded-full bg-mat font-semibold text-muted aria-pressed:bg-chalk aria-pressed:font-bold aria-pressed:text-floor"
               >
                 {short}
               </button>
@@ -81,7 +81,7 @@ function Editor({ plan, others, items }: { plan: PlanDay; others: PlanDay[]; ite
         <ul>
           {items.map((item, i) => (
             <li key={item.id} className="flex items-center">
-              <button type="button" onClick={() => setEditingId(item.id)} aria-haspopup="dialog" className="press min-h-17 min-w-0 flex-1 py-2 text-left">
+              <button type="button" onClick={() => setEditingId(item.id)} aria-haspopup="dialog" className="press-row min-h-17 min-w-0 flex-1 py-2 text-left">
                 <span className="block text-[1.1875rem] leading-snug font-semibold break-words">{item.exercise.name}</span>
                 <span className="block text-muted">{formatSets(item)}, Pause {formatRest(item.restSec)}</span>
               </button>

@@ -65,7 +65,7 @@ export function SessionInfoSheet({ open: shown, title, at, session, today, readO
 
 function InfoButton({ label, value, disabled = false, onClick }: { label: string; value: ReactNode; disabled?: boolean; onClick: () => void }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} aria-haspopup="dialog" className="press flex min-h-14 w-full items-center justify-between gap-3 text-left text-[1.0625rem]">
+    <button type="button" disabled={disabled} onClick={onClick} aria-haspopup="dialog" className="press-row flex min-h-14 w-full items-center justify-between gap-3 text-left text-[1.0625rem]">
       <span className="font-semibold">{label}</span>
       <span className="figures text-right text-lg text-muted">{value}</span>
     </button>

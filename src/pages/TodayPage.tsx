@@ -84,7 +84,7 @@ function Day({ day, today, show, planDays, week, trainings }: {
               aria-label={`${date === today ? 'Heute, ' : ''}${formatLong(date)}: ${STATUS_TEXT[status]}`}
               aria-pressed={shown}
               data-edge={i === 0 ? 'first' : i === 6 ? 'last' : undefined}
-              className={`flex h-21 min-w-0 flex-1 flex-col items-center gap-0.5 pt-2.5 leading-tight ${shown ? 'stage stage-tab' : status === 'rest' ? 'text-muted' : ''}`}
+              className={`flex h-21 min-w-0 flex-1 flex-col items-center gap-0.5 pt-2.5 leading-tight active:opacity-60 ${shown ? 'stage stage-tab' : status === 'rest' ? 'text-muted' : ''}`}
             >
               <span className={`text-sm ${date === today ? 'font-bold text-chalk' : shown ? 'font-medium' : 'font-medium text-muted'}`}>{date === today ? 'Heute' : WEEKDAYS_SHORT[i]}</span>
               <span className="figures text-xl leading-tight font-semibold">{fromDateKey(date).getDate()}</span>
@@ -160,7 +160,7 @@ function Training({ day, today, session, planDayId, name, exercises, workSets }:
 
   return (
     <div>
-      <Link to={workout} className="press block">
+      <Link to={workout} className="press-row block">
         <h2 className={NAME}>{name}</h2>
         {running && <p role="timer" className="figures mt-2 text-[2.75rem] leading-none font-semibold">{formatClock(elapsed)}</p>}
         <p className="mt-1.5 flex justify-between gap-4 text-muted">

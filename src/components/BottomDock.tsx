@@ -20,12 +20,12 @@ export function BottomDock() {
   // „Heute“ zeigt die Uhr des Trainings schon groß an.
   const shownOnPage = useLocation().pathname === '/' && running?.date === day
   return (
-    <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 bg-dock">
+    <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 glass">
       <div className="mx-auto max-w-[30rem]">
         {running && !shownOnPage && (
           <Link
             to={`/training/${running.date}/${running.planDayId}`}
-            className="press flex min-h-13 items-center gap-3 bg-key px-6 text-[1.0625rem] font-bold text-on-key"
+            className="press-row flex min-h-13 items-center gap-3 overflow-hidden bg-key px-6 text-[1.0625rem] font-bold text-on-key"
           >
             <span className="min-w-0 flex-1 truncate">{running.planName} läuft</span>
             <span className="figures text-xl">{formatClock(elapsed)}</span>
@@ -37,7 +37,7 @@ export function BottomDock() {
             <NavLink
               key={to}
               to={to}
-              className="press flex min-h-13 min-w-13 flex-auto flex-col items-center justify-center gap-1 rounded-xl text-[0.8125rem] leading-tight font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-chalk"
+              className="press flex min-h-13 min-w-13 flex-auto flex-col items-center justify-center gap-1 rounded-full text-[0.8125rem] leading-tight font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-chalk"
             >
               <Icon aria-hidden size={23} />
               {/* Die fette Schrift hat ihren Platz schon, damit beim Wechseln nichts rückt. */}

@@ -14,7 +14,7 @@ export function TrainingChoice({ planDays, onChoose }: { planDays: PlanDay[]; on
           key={p.id}
           type="button"
           onClick={() => onChoose(p.id)}
-          className="press block min-h-14 w-full text-left text-xl font-bold break-words"
+          className="press-row block min-h-14 w-full text-left text-xl font-bold break-words"
         >
           {p.name}
         </button>

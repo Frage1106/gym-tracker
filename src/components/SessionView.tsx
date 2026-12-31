@@ -143,8 +143,8 @@ export function SessionView({ name, at, session, items, planExists, past }: Sess
 
   return (
     <main className={`mx-auto max-w-[30rem] px-6 ${past ? 'pb-48' : 'pb-[calc(7rem+env(safe-area-inset-bottom,0px))]'}`}>
-      <header className="sticky top-0 z-10 -mx-6 grid grid-cols-[1fr_auto_1fr] items-center bg-floor px-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
-        <button type="button" onClick={back} aria-label="Zurück" className="press grid size-12 place-items-center rounded-xl">
+      <header className="sticky top-0 z-10 -mx-6 grid grid-cols-[1fr_auto_1fr] items-center glass [--glass:var(--color-floor)] px-3 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+        <button type="button" onClick={back} aria-label="Zurück" className="press grid size-12 place-items-center rounded-full">
           <ChevronDown aria-hidden size={28} />
         </button>
         {running ? <Elapsed start={session.start!} className="text-[1.375rem] font-semibold" /> : <p className="font-semibold">{!past && formatDay(at.date, today)}</p>}
@@ -163,12 +163,12 @@ export function SessionView({ name, at, session, items, planExists, past }: Sess
 
       <div className="mt-2.5 flex items-center justify-between gap-2">
         <h1 className="title min-w-0 text-[2.125rem] break-words">{name}</h1>
-        <button type="button" aria-label="Weitere Möglichkeiten" aria-haspopup="dialog" onClick={() => setOpen({ kind: 'session' })} className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-xl">
+        <button type="button" aria-label="Weitere Möglichkeiten" aria-haspopup="dialog" onClick={() => setOpen({ kind: 'session' })} className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-full">
           <Ellipsis aria-hidden size={26} />
         </button>
       </div>
       {past && <p className="text-muted">{formatRelative(at.date, today)}</p>}
-      <button type="button" aria-haspopup="dialog" onClick={() => setOpen({ kind: 'info' })} className="press mb-2 flex min-h-12 w-full items-center justify-between gap-3 text-left text-[clamp(0.875rem,4vw,1rem)] text-muted">
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen({ kind: 'info' })} className="press-row mb-2 flex min-h-12 w-full items-center justify-between gap-3 text-left text-[clamp(0.875rem,4vw,1rem)] text-muted">
         <span className="figures whitespace-nowrap">
           {past
             ? [session?.durationSec != null && formatDuration(session.durationSec), plural(workSets, 'Satz', 'Sätze')].filter(Boolean).join(', ')
@@ -282,7 +282,7 @@ function Elapsed({ start, className }: { start: number; className: string }) {
 function RestBar({ rest, restSec }: { rest: ReturnType<typeof useRest>; restSec: number }) {
   const { left, share } = rest
   return (
-    <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 bg-dock">
+    <div className="bottom-dock fixed inset-x-0 bottom-0 z-10 glass">
       <div aria-hidden className="h-1 origin-left bg-chalk transition-transform duration-250 ease-linear" style={{ transform: `scaleX(${share})` }} />
       <div className="mx-auto flex max-w-[30rem] items-center justify-between pt-0.5 pr-3 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] pl-6 text-[1.0625rem]">
         {left === 0 ? <p role="status" className="font-bold text-green">Pause vorbei</p> : (

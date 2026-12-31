@@ -237,7 +237,7 @@ function MeasureRow({ measure, open, value, before, onOpen, children }: {
   return (
     <section className={open ? 'stage -mx-4 my-1 rounded-[1.125rem] px-4 pb-3.5' : ''}>
       <h2>
-        <button type="button" aria-expanded={open} onClick={onOpen} className="press flex min-h-17 w-full items-center justify-between gap-3 text-left">
+        <button type="button" aria-expanded={open} onClick={onOpen} className="press-row flex min-h-17 w-full items-center justify-between gap-3 text-left">
           <span className="min-w-0">
             <span className="block text-lg leading-tight font-semibold">{measure.label}</span>
             {before && <span className="figures block text-[0.9375rem] text-muted">{before}</span>}
@@ -275,7 +275,7 @@ function ShortList({ items, more, all, onAll }: { items: ReactNode[]; more: stri
 function StatRow({ to, title, hint, value, valueHint }: { to: string; title: string; hint: string; value: string; valueHint?: string }) {
   return (
     <li>
-      <Link to={to} className="press flex min-h-14 items-center justify-between gap-4 py-1.5 leading-snug">
+      <Link to={to} className="press-row flex min-h-14 items-center justify-between gap-4 py-1.5 leading-snug">
         <span className="min-w-0">
           <span className="block text-[1.0625rem] font-medium break-words hyphens-auto">{title}</span>
           <span className="block text-[0.9375rem] text-muted">{hint}</span>

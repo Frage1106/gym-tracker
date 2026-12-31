@@ -44,7 +44,7 @@ export function PlanPage() {
                 if (!(await attempt(() => deletePlanDay(p.id)))) setOpenId(null)
               }}
             >
-              <Link to={`/plan/${p.id}`} draggable={false} className="press flex min-h-21 min-w-0 flex-1 items-center gap-3 py-2">
+              <Link to={`/plan/${p.id}`} draggable={false} className="press-row flex min-h-21 min-w-0 flex-1 items-center gap-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block text-[1.5625rem] leading-tight font-bold break-words">{p.name}</span>
                   <span className="mt-0.5 block text-muted">

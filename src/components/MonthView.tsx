@@ -91,7 +91,7 @@ export function MonthView({ today, date: selected, onDate, tabs }: { today: Date
   )
 }
 
-const DETAIL = 'press flex min-h-18 w-full items-center justify-between gap-3 py-3 text-left'
+const DETAIL = 'press-row flex min-h-18 w-full items-center justify-between gap-3 py-3 text-left'
 
 /** Der gewählte Tag direkt unter seiner Woche: was war oder was geplant ist, ein Tipp führt hinein. */
 function DayDetail({ date, today, sessions, sets, planDays, onOpen }: {

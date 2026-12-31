@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { UserError } from '../db/actions'
+import { SPRING_MS } from '../logic/motion'
 
 let message: string | null = null
 const listeners = new Set<() => void>()
@@ -29,8 +30,12 @@ export function Toast() {
     if (!text) return
     // Als Popover liegt die Meldung auch über geöffneten Dialogen.
     ref.current?.showPopover?.()
-    const timer = setTimeout(() => showMessage(null), 5000)
-    return () => clearTimeout(timer)
+    const hide = setTimeout(() => ref.current?.hidePopover?.(), 5000)
+    const remove = setTimeout(() => showMessage(null), 5000 + SPRING_MS)
+    return () => {
+      clearTimeout(hide)
+      clearTimeout(remove)
+    }
   }, [text])
   return (
     <div role="alert">
@@ -38,7 +43,7 @@ export function Toast() {
         <div
           ref={ref}
           popover="manual"
-          className="fixed inset-x-4 top-[calc(1rem+env(safe-area-inset-top,0px))] bottom-auto m-0 mx-auto w-auto max-w-md rounded-xl bg-chalk px-4 py-3 font-semibold text-floor"
+          className="toast fixed inset-x-4 top-[calc(1rem+env(safe-area-inset-top,0px))] bottom-auto m-0 mx-auto w-auto max-w-md rounded-3xl bg-chalk px-5 py-3 font-semibold text-floor"
         >
           {text}
         </div>

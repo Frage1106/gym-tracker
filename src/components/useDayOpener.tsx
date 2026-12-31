@@ -40,7 +40,7 @@ export function useDayOpener(today: DateKey, sessions: Session[], planDays: Plan
         <ul>
           {sessions.filter((s) => s.date === listing).map((s) => (
             <li key={s.id}>
-              <Link to={`/einheit/${s.id}`} className="press flex min-h-14 items-center justify-between gap-3 py-2">
+              <Link to={`/einheit/${s.id}`} className="press-row flex min-h-14 items-center justify-between gap-3 py-2">
                 <span className="min-w-0 text-xl font-bold break-words">{s.planName}</span>
                 {s.durationSec !== null && <span className="figures shrink-0 text-muted">{formatDuration(s.durationSec)}</span>}
               </Link>

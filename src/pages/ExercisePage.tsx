@@ -33,7 +33,7 @@ export function ExercisePage() {
           <ul>
             {data.units.toReversed().map(({ session, sets }) => (
               <li key={session.id}>
-                <Link to={`/einheit/${session.id}`} className="press block py-2.5">
+                <Link to={`/einheit/${session.id}`} className="press-row block py-2.5">
                   <span className="text-muted">{formatLong(session.date)} {fromDateKey(session.date).getFullYear()}, {session.planName}</span>
                   <SetList sets={sets} />
                 </Link>

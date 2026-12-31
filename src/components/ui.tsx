@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
+import { project, rubberband, spring, SPRING_MS, trackSpeed } from '../logic/motion'
 import { useBack } from './hooks'
 
 const VARIANTS = {
@@ -12,7 +13,7 @@ const VARIANTS = {
 }
 
 const buttonClass = (variant: keyof typeof VARIANTS, className: string) =>
-  `press inline-flex items-center gap-2 rounded-[0.8125rem] font-bold disabled:opacity-45 ${VARIANTS[variant]} ${className}`
+  `press inline-flex items-center gap-2 rounded-full font-semibold disabled:opacity-45 ${VARIANTS[variant]} ${className}`
 
 export function Button({
   variant = 'secondary',
@@ -50,7 +51,7 @@ export function ConfirmButton({ label, confirmLabel, onConfirm }: { label: strin
     <button
       type="button"
       onClick={() => (armed ? onConfirm() : setArmed(true))}
-      className={`press min-h-13 w-full rounded-xl px-5 text-[1.0625rem] font-bold ${armed ? 'bg-red text-on-red' : 'text-red-text'}`}
+      className={`press min-h-13 w-full rounded-full px-5 text-[1.0625rem] font-semibold ${armed ? 'bg-red text-on-red' : 'text-red-text'}`}
     >
       {armed ? confirmLabel : label}
     </button>
@@ -74,7 +75,7 @@ export function BackHeader({ title, subtitle, fallback }: { title: string; subti
   const back = useBack(fallback)
   return (
     <header className="mb-5 flex items-center">
-      <button type="button" onClick={back} aria-label="Zurück" className="press -ml-4 grid size-12 shrink-0 place-items-center rounded-xl">
+      <button type="button" onClick={back} aria-label="Zurück" className="press -ml-4 grid size-12 shrink-0 place-items-center rounded-full">
         <ChevronLeft aria-hidden size={28} />
       </button>
       <div className="min-w-0">
@@ -106,7 +107,7 @@ export function SortButton({ sorting, onToggle }: { sorting: boolean; onToggle: 
 /** Zeile, die etwas Neues anlegt. */
 export function AddRow({ children, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className="press flex min-h-14 w-full items-center gap-2.5 text-left text-lg font-semibold" {...props}>
+    <button type="button" className="press-row flex min-h-14 w-full items-center gap-2.5 text-left text-lg font-semibold" {...props}>
       <Plus aria-hidden size={22} className="shrink-0" /> {children}
     </button>
   )
@@ -120,11 +121,12 @@ export function SwitchRow({ label, checked, onChange }: { label: string; checked
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="press group flex min-h-15 w-full items-center justify-between gap-3 text-left text-[1.1875rem] font-semibold"
+      className="press-row group flex min-h-15 w-full items-center justify-between gap-3 text-left text-[1.1875rem] font-semibold"
     >
       {label}
-      <span aria-hidden className="relative h-8 w-13.5 shrink-0 rounded-full border-2 border-line transition-colors duration-150 group-aria-checked:border-chalk group-aria-checked:bg-chalk">
-        <span className="absolute top-0.75 left-0.75 size-5.5 rounded-full bg-line transition-transform duration-150 group-aria-checked:translate-x-5.5 group-aria-checked:bg-floor" />
+      {/* Der Knopf wird beim Drücken breiter, zur Mitte hin. */}
+      <span aria-hidden className="relative h-8 w-13 shrink-0 rounded-full bg-line transition-colors duration-200 group-aria-checked:bg-chalk">
+        <span className="absolute top-0.5 left-0.5 h-7 w-7 rounded-full bg-[#ffffff] shadow-[0_2px_6px_rgb(0_0_0/0.25)] transition-[translate,width,background-color] duration-480 ease-spring group-active:w-8.5 group-aria-checked:translate-x-5 group-aria-checked:bg-floor group-active:group-aria-checked:translate-x-3.5" />
       </span>
     </button>
   )
@@ -133,7 +135,7 @@ export function SwitchRow({ label, checked, onChange }: { label: string; checked
 /** Zeile, die zu einer Unterseite führt. */
 export function LinkRow({ to, label }: { to: string; label: string }) {
   return (
-    <Link to={to} className="press flex min-h-15 items-center justify-between gap-3 text-[1.1875rem] font-semibold">
+    <Link to={to} className="press-row flex min-h-15 items-center justify-between gap-3 text-[1.1875rem] font-semibold">
       {label}
       <ChevronRight aria-hidden size={22} className="-mr-1.5 shrink-0 text-muted" />
     </Link>
@@ -145,10 +147,10 @@ export function Fold({ title, fact, open, onToggle, children }: { title: string;
   return (
     <section>
       <h2>
-        <button type="button" aria-expanded={open} onClick={onToggle} className="press flex min-h-13.5 w-full items-center gap-2 text-left text-lg">
+        <button type="button" aria-expanded={open} onClick={onToggle} className="press-row flex min-h-13.5 w-full items-center gap-2 text-left text-lg">
           <span className="shrink-0 font-semibold">{title}</span>
           <span className="figures min-w-0 flex-1 truncate pl-2 text-right text-muted">{!open && fact}</span>
-          <ChevronDown aria-hidden size={20} className={`-mr-1 shrink-0 text-muted transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown aria-hidden size={20} className={`-mr-1 shrink-0 text-muted transition-transform duration-480 ease-spring ${open ? 'rotate-180' : ''}`} />
         </button>
       </h2>
       {open && <div className="pb-5">{children}</div>}
@@ -172,7 +174,7 @@ export function Tabs<T extends string>({ label, options, value, onChange }: Choi
       {options.map((o) => (
         <label
           key={o.value}
-          className="group relative grid min-h-12 place-items-center pr-5.5 text-[1.0625rem] font-medium text-muted transition-colors duration-150 has-checked:font-bold has-checked:text-chalk"
+          className="group relative grid min-h-12 place-items-center pr-5.5 text-[1.0625rem] font-medium text-muted transition-colors duration-150 active:text-chalk has-checked:font-bold has-checked:text-chalk"
         >
           <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
           <span className="border-b-2 border-transparent py-0.5 group-has-checked:border-chalk group-has-focus-visible:outline-3 group-has-focus-visible:outline-offset-4 group-has-focus-visible:outline-chalk">{o.label}</span>
@@ -185,12 +187,17 @@ export function Tabs<T extends string>({ label, options, value, onChange }: Choi
 export function Segmented<T extends string>({ label, options, value, onChange }: ChoiceProps<T>) {
   const name = useId()
   return (
-    <fieldset className="flex gap-1 rounded-xl bg-floor p-1">
+    <fieldset className="relative flex rounded-full bg-floor p-1">
       <legend className="sr-only">{label}</legend>
+      <span
+        aria-hidden
+        className="absolute inset-y-1 left-1 rounded-full bg-raised transition-transform duration-480 ease-spring"
+        style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${options.findIndex((o) => o.value === value) * 100}%)` }}
+      />
       {options.map((o) => (
         <label
           key={o.value}
-          className="relative grid min-h-12 flex-1 place-items-center rounded-lg px-2 text-center font-semibold text-muted transition-colors duration-150 has-checked:bg-raised has-checked:text-chalk has-focus-visible:outline-3 has-focus-visible:outline-chalk"
+          className="relative grid min-h-12 flex-1 place-items-center rounded-full px-2 text-center font-semibold text-muted transition-colors duration-150 active:text-chalk has-checked:text-chalk has-focus-visible:outline-3 has-focus-visible:outline-chalk"
         >
           <input type="radio" name={name} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
           {o.label}
@@ -242,7 +249,7 @@ export function NumberField({
 export function StepButton({ direction, label, onStep }: { direction: -1 | 1; label: string; onStep: (direction: -1 | 1) => void }) {
   const Icon = direction === 1 ? Plus : Minus
   return (
-    <button type="button" aria-label={label} onClick={() => onStep(direction)} className="press grid size-14 shrink-0 place-items-center rounded-xl bg-raised">
+    <button type="button" aria-label={label} onClick={() => onStep(direction)} className="press grid size-14 shrink-0 place-items-center rounded-full bg-raised">
       <Icon aria-hidden size={24} />
     </button>
   )
@@ -262,19 +269,93 @@ export function TextField({ label, ...props }: { label: string } & React.InputHT
   )
 }
 
+/** Fenster am Kopf ziehen: Es folgt dem Finger und schließt, wenn der Schwung es über die Hälfte trägt. */
+function useSheetDrag(ref: React.RefObject<HTMLDialogElement | null>, onClose: () => void) {
+  const drag = useRef<{ startY: number; from: number; moving: boolean; speed: ReturnType<typeof trackSpeed> } | null>(null)
+  const position = () => new DOMMatrix(getComputedStyle(ref.current!).transform).m42
+  const put = (y: number) => {
+    const { style, offsetHeight } = ref.current!
+    style.setProperty('--move', '0s')
+    style.setProperty('--pulled', String(Math.max(0, Math.min(1, y / offsetHeight))))
+    style.transform = `translateY(${y}px)`
+  }
+  const release = (velocity: number, mayClose: boolean) => {
+    const { style, offsetHeight } = ref.current!
+    const y = position()
+    const close = mayClose && y + project(velocity) > offsetHeight / 2
+    const left = (close ? offsetHeight : 0) - y
+    style.setProperty('--move', spring(Math.abs(left) > 1 ? velocity / left : 0))
+    // Beim Schließen räumt Sheet auf, damit es ohne Zwischenhalt von hier aus weitergeht.
+    if (close) return onClose()
+    style.removeProperty('--pulled')
+    style.transform = ''
+  }
+  return {
+    onPointerDown: (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return
+      const from = position()
+      // Mitten in der Bewegung angefasst: Es bleibt unter dem Finger stehen.
+      const moving = Math.abs(from) > 1
+      if (moving) put(from)
+      drag.current = { startY: e.clientY, from, moving, speed: trackSpeed() }
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const d = drag.current
+      if (!d || !e.isPrimary || e.buttons === 0) return
+      if (!d.moving) {
+        if (Math.abs(e.clientY - d.startY) < 8) return
+        d.moving = true
+        d.startY = e.clientY
+      }
+      e.currentTarget.setPointerCapture(e.pointerId)
+      d.speed.add(e.timeStamp, e.clientY)
+      const y = d.from + e.clientY - d.startY
+      put(y < 0 ? rubberband(y, ref.current!.offsetHeight) : y)
+    },
+    onPointerUp: (e: PointerEvent) => {
+      const d = drag.current
+      drag.current = null
+      if (d?.moving) release(d.speed.at(e.timeStamp), true)
+    },
+    onPointerCancel: () => {
+      if (drag.current?.moving) release(0, false)
+      drag.current = null
+    },
+  }
+}
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const dragHandlers = useSheetDrag(ref, onClose)
+  // Beim Schließen gleitet das Fenster mit seinem letzten Inhalt hinaus. Jedes Öffnen beginnt mit neuem Inhalt (round),
+  // sonst stünden beim nächsten Satz noch die Eingaben vom vorigen darin.
+  const [state, setState] = useState({ open: false, shown: false, round: 0 })
+  if (state.open !== open) setState({ open, shown: true, round: state.round + (open ? 1 : 0) })
+  const last = useRef({ title, children })
+  if (open) last.current = { title, children }
   useEffect(() => {
     const dialog = ref.current!
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
+    if (open) {
+      if (!dialog.open) dialog.showModal()
+      return
+    }
+    if (dialog.open) dialog.close()
+    dialog.style.transform = ''
+    const timer = setTimeout(() => {
+      dialog.style.removeProperty('--move')
+      dialog.style.removeProperty('--pulled')
+      setState((s) => (s.shown ? { ...s, shown: false } : s))
+    }, SPRING_MS)
+    return () => clearTimeout(timer)
   }, [open])
   // iOS schiebt die Tastatur über die Seite, statt sie zu verkleinern. Das Fenster passt sich dem sichtbaren Rest an.
   useEffect(() => {
     const dialog = ref.current!
     const viewport = window.visualViewport
     if (!open || !viewport) return
+    dialog.style.removeProperty('--sheet-bottom')
+    dialog.style.removeProperty('--sheet-space')
     const fit = () => {
       if (viewport.scale > 1.01) return // von Hand vergrößert
       const covered = document.documentElement.clientHeight - viewport.offsetTop - viewport.height
@@ -292,8 +373,6 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     return () => {
       viewport.removeEventListener('resize', onResize)
       viewport.removeEventListener('scroll', fit)
-      dialog.style.removeProperty('--sheet-bottom')
-      dialog.style.removeProperty('--sheet-space')
     }
   }, [open])
   return (
@@ -304,15 +383,18 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       onClose={(e) => e.target === ref.current && onClose()}
       onClick={(e) => e.target === ref.current && onClose()}
     >
-      {open && (
-        <div className="px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 id={titleId} className="title min-w-0 text-[1.375rem] break-words">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="Schließen" className="press -mr-2 grid size-12 shrink-0 place-items-center rounded-xl">
-              <X aria-hidden size={24} />
-            </button>
+      {state.shown && (
+        <div key={state.round} inert={!open} className="px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
+          <div className="-mx-4 mb-3 touch-none px-4 pt-2 select-none" {...dragHandlers}>
+            <span aria-hidden className="mx-auto block h-1.25 w-9 rounded-full bg-line" />
+            <div className="flex items-center justify-between gap-3">
+              <h2 id={titleId} className="title min-w-0 text-[1.375rem] break-words">{last.current.title}</h2>
+              <button type="button" onClick={onClose} aria-label="Schließen" className="press -mr-2 grid size-12 shrink-0 place-items-center rounded-full">
+                <span className="grid size-8 place-items-center rounded-full bg-raised"><X aria-hidden size={18} strokeWidth={2.75} /></span>
+              </button>
+            </div>
           </div>
-          {children}
+          {last.current.children}
         </div>
       )}
     </dialog>

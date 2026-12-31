@@ -58,7 +58,7 @@ export function ExerciseCard({
             type="button"
             aria-expanded={open}
             onClick={onToggle}
-            className={`press flex w-full items-center gap-2.5 text-left ${open ? 'min-h-12 text-[1.4375rem] leading-tight font-bold' : 'min-h-13 py-1.5 text-[1.1875rem] leading-snug font-semibold'}`}
+            className={`press-row flex w-full items-center gap-2.5 text-left ${open ? 'min-h-12 text-[1.4375rem] leading-tight font-bold' : 'min-h-13 py-1.5 text-[1.1875rem] leading-snug font-semibold'}`}
           >
             {!open && !past && done && <Check aria-label="Fertig:" size={22} strokeWidth={3.5} className="shrink-0 text-green" />}
             <span className="min-w-0 flex-1 break-words">
@@ -76,7 +76,7 @@ export function ExerciseCard({
           </button>
         </h2>
         {open && onMenu && (
-          <button type="button" aria-label={`${name}: weitere Möglichkeiten`} aria-haspopup="dialog" onClick={onMenu} className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-xl">
+          <button type="button" aria-label={`${name}: weitere Möglichkeiten`} aria-haspopup="dialog" onClick={onMenu} className="press -mr-3 grid size-12 shrink-0 place-items-center rounded-full">
             <Ellipsis aria-hidden size={24} />
           </button>
         )}
