@@ -113,20 +113,29 @@ export function AddRow({ children, ...props }: ButtonHTMLAttributes<HTMLButtonEl
   )
 }
 
-/** Zeile mit Schalter, die ganze Zeile ist antippbar. */
-export function SwitchRow({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+/** Zeile mit dem Schalter für Hell und Dunkel, die ganze Zeile ist antippbar. Er sieht genauso aus wie in Tims Dashboards, auch die Farben. */
+export function ThemeRow({ dark, onChange }: { dark: boolean; onChange: (dark: boolean) => void }) {
   return (
     <button
       type="button"
       role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
+      aria-checked={dark}
+      onClick={() => onChange(!dark)}
       className="press-row group flex min-h-15 w-full items-center justify-between gap-3 text-left text-[1.1875rem] font-semibold"
     >
-      {label}
+      Dunkles Design
       {/* Der Knopf wird beim Drücken breiter, zur Mitte hin. */}
-      <span aria-hidden className="relative h-8 w-13 shrink-0 rounded-full bg-line transition-colors duration-200 group-aria-checked:bg-chalk">
-        <span className="absolute top-0.5 left-0.5 h-7 w-7 rounded-full bg-[#ffffff] shadow-[0_2px_6px_rgb(0_0_0/0.25)] transition-[translate,width,background-color] duration-480 ease-spring group-active:w-8.5 group-aria-checked:translate-x-5 group-aria-checked:bg-floor group-active:group-aria-checked:translate-x-3.5" />
+      <span aria-hidden className="relative h-[26px] w-[46px] shrink-0 rounded-full bg-[rgb(118_118_128/0.24)] transition-colors duration-250 group-aria-checked:bg-[#8ea3ff]">
+        <span className="absolute top-[2px] left-[2px] grid h-[22px] w-[22px] place-items-center rounded-[11px] bg-[#ffffff] text-[#1a1a18] shadow-[0_1px_4px_rgb(0_0_0/0.25)] transition-[translate,width] duration-480 ease-spring group-active:w-[27px] group-aria-checked:translate-x-[20px] group-active:group-aria-checked:translate-x-[15px]">
+          {dark ? (
+            <svg viewBox="0 0 24 24" fill="currentColor" className="size-[12px]"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="size-[12px]">
+              <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+              <path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" />
+            </svg>
+          )}
+        </span>
       </span>
     </button>
   )

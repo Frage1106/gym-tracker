@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { saveFile } from '../components/saveFile'
 import { attempt, showMessage } from '../components/Toast'
-import { Button, LinkRow, Page, PageTitle, Sheet, Stage, SwitchRow } from '../components/ui'
+import { Button, LinkRow, Page, PageTitle, Sheet, Stage, ThemeRow } from '../components/ui'
 import { createBackup, importBackup, parseBackup, type Backup } from '../db/backup'
 import { db } from '../db/schema'
 import { toDateKey } from '../logic/date'
@@ -24,9 +24,8 @@ export function SettingsPage() {
 
       <ul>
         <li>
-          <SwitchRow
-            label="Dunkles Design"
-            checked={theme === 'dark'}
+          <ThemeRow
+            dark={theme === 'dark'}
             onChange={(dark) => {
               const next = dark ? 'dark' : 'light'
               setTheme(next)
