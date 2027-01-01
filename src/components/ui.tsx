@@ -92,7 +92,7 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 
 /** Die eine hervorgehobene Fläche einer Seite: das, was jetzt dran ist. */
 export function Stage({ className = 'p-4', ...props }: React.HTMLAttributes<HTMLElement>) {
-  return <section className={`stage -mx-4 rounded-[1.125rem] ${className}`} {...props} />
+  return <section className={`stage theme-fade -mx-4 rounded-[1.125rem] ${className}`} {...props} />
 }
 
 /** Umschalter für die Pfeile zum Verschieben, damit sie nur beim Sortieren stören. */

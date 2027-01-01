@@ -79,13 +79,20 @@
     --color-red-text: #ff9187;
   }
   /* Uhrzeit und Akku zeigt iOS in der installierten App immer weiß an: dahinter bleibt es dunkel. */
-  html[data-theme='light'] body::before {
+  body::before {
     content: '';
     position: fixed;
     inset: 0 0 auto;
     z-index: 20;
     height: env(safe-area-inset-top, 0px);
-    background: #1f2123;
+    transition: background-color 0s 300ms; /* bleibt, bis die Seite darunter dunkel ist */
+  }
+  html[data-theme='light'] body::before { background: #1f2123; transition-delay: 0s; }
+  /* Hell und Dunkel gehen ineinander über. Nur bei <Stage>, die Flächen in den Listen wechseln beim Antippen ohne Übergang. */
+  html, .theme-fade {
+    transition: 300ms;
+    transition-property: --color-floor, --color-mat, --color-raised, --color-line, --color-chalk, --color-muted, --color-key,
+      --color-on-key, --color-dock, --color-star, --color-green, --color-on-green, --color-red, --color-red-text;
   }
   html {
     color-scheme: dark;
